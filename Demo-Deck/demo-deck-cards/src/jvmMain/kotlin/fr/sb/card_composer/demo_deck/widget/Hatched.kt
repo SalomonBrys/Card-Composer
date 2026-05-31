@@ -29,6 +29,7 @@ fun HorizontallyHatched(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.Center,
     strokeWidth: Float = Stroke.HairlineWidth,
+    startOffset: Float = 0f,
     pathEffect: PathEffect? = null,
     angle: Float = -45f,
     content: @Composable HatchedScope.() -> Unit,
@@ -47,7 +48,7 @@ fun HorizontallyHatched(
                 .clipToBounds()
                 .drawBehind {
                     val h = tan(angle * PI / 180f).toFloat() * size.width
-                    var y = -abs(h)
+                    var y = -abs(h) + startOffset
                     while (y < size.height + abs(h)) {
                         drawLine(
                             color = Color.White,
