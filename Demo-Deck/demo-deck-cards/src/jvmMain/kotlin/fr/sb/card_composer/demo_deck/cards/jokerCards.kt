@@ -1,7 +1,9 @@
 package fr.sb.card_composer.demo_deck.cards
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -16,10 +18,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.em
 import fr.sb.card_composer.Card
 import fr.sb.card_composer.CardSize
 import fr.sb.card_composer.composable.Icon
 import fr.sb.card_composer.composable.Image
+import fr.sb.card_composer.composable.Text
 import fr.sb.card_composer.demo_deck.Suits
 import fr.sb.card_composer.demo_deck.cardSize
 import fr.sb.card_composer.demo_deck.theme
@@ -39,7 +43,7 @@ fun jokerCards() =
                     blendMode = BlendMode.SrcIn,
                 )
             }
-    ).map { (name, color) ->
+    ).mapIndexed { index, (name, color) ->
         Card(
             size = cardSize.portrait,
             theme = theme,
@@ -61,14 +65,25 @@ fun jokerCards() =
                 Modifier.align(Alignment.BottomStart).rotate(180f),
                 Modifier.align(Alignment.BottomEnd).rotate(180f),
             ).forEach {
-                Icon(
-                    icon = Icons.Rounded.Stars,
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = it
                         .padding(CardSize.safePadding)
                         .padding(top = 1.mm)
-                        .size(8.mm)
-                        .then(color)
-                )
+                ) {
+                    Icon(
+                        icon = Icons.Rounded.Stars,
+                        modifier = it
+                            .size(8.mm)
+                            .then(color)
+                    )
+                    Text(
+                        text = "·".repeat(index + 1),
+                        fontSize = 1.4.em,
+                        modifier = Modifier
+                            .offset(y = (-4).mm)
+                    )
+                }
             }
         }
     }
