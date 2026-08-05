@@ -88,6 +88,7 @@ public fun CardComposer(
     defaultTheme: ComposerTheme = ComposerTheme.Dark,
 ) {
     remember(cards) {
+        if (cards.isEmpty()) error("CardComposer requires at least one card")
         val distinctNames = cards.mapTo(HashSet()) { it.fullName }
         if (distinctNames.size != cards.size) {
             val duplicate = distinctNames.first { name -> cards.count { it.fullName == name } > 1 }

@@ -217,3 +217,59 @@ This will open a window where you can:
 - Browse through all your defined cards.
 - Toggle between light and dark mode for the UI.
 - Export all cards or specific groups to PNG or PDF using the export dialog.
+
+## Data-driven cards: CSV and spreadsheets
+
+Card definitions can live in a spreadsheet instead of in Kotlin. Export it as CSV
+and let Card Composer turn each row into a `Card`.
+
+```csv
+name,group,title,cost
+Fireball,Spells,Fireball,3
+Ice Shard,Spells,"Ice Shard, Greater",2
+```
+
+`readCsv` parses the file and hands each row to your mapper as a
+`Map<String, String>` keyed by the header names:
+
+```kotlin
+val cards = readCsv(Path.of("cards.csv")) { row ->
+    Card(
+        size = CardSize.Poker.portrait,
+        theme = myTheme,
+        name = row["name"]!!,
+        group = row["group"]?.takeIf { it.isNotBlank() },
+        back = Card.Back(content = { SpellBackContent() }),
+        front = { Text("${row["title"]} (${row["cost"]})") },
+    )
+}
+```
+
+`cardComposerFromCsvApplication` combines that with the preview application, so a
+whole deck is a `main` function and a spreadsheet:
+
+```kotlin
+fun main() = cardComposerFromCsvApplication(
+    title = "My Awesome Game",
+    csvPath = Path.of("cards.csv"),
+) { row ->
+    Card(
+        size = CardSize.Poker.portrait,
+        theme = myTheme,
+        name = row["name"]!!,
+        group = row["group"]?.takeIf { it.isNotBlank() },
+        back = Card.Back(content = { SpellBackContent() }),
+        front = { Text("${row["title"]} (${row["cost"]})") },
+    )
+}
+```
+
+Notes on the CSV format:
+- The first row is the header, and its cells become the map keys.
+- A leading UTF-8 byte-order mark (emitted by Excel and Google Sheets) is stripped.
+- Pass `delimiter = ';'` for semicolon-separated exports.
+- Quoted fields may contain the delimiter, newlines, and `""` for a literal quote.
+- Unquoted fields are trimmed, as is whitespace around a quoted section; quote a field to preserve leading or trailing spaces.
+- Blank lines are skipped, and missing trailing columns become empty strings.
+- A blank cell is an empty string, not `null`, so map optional columns with `?.takeIf { it.isNotBlank() }`.
+- An unterminated quote, or a row with more non-empty fields than headers, fails loudly rather than silently dropping data.
