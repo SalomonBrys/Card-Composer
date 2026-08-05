@@ -238,7 +238,7 @@ val cards = readCsv(Path.of("cards.csv")) { row ->
         size = CardSize.Poker.portrait,
         theme = myTheme,
         name = row["name"]!!,
-        group = row["group"],
+        group = row["group"]?.takeIf { it.isNotBlank() },
         back = Card.Back(content = { SpellBackContent() }),
         front = { Text("${row["title"]} (${row["cost"]})") },
     )
@@ -257,7 +257,7 @@ fun main() = cardComposerFromCsvApplication(
         size = CardSize.Poker.portrait,
         theme = myTheme,
         name = row["name"]!!,
-        group = row["group"],
+        group = row["group"]?.takeIf { it.isNotBlank() },
         back = Card.Back(content = { SpellBackContent() }),
         front = { Text("${row["title"]} (${row["cost"]})") },
     )
@@ -269,6 +269,7 @@ Notes on the CSV format:
 - A leading UTF-8 byte-order mark (emitted by Excel and Google Sheets) is stripped.
 - Pass `delimiter = ';'` for semicolon-separated exports.
 - Quoted fields may contain the delimiter, newlines, and `""` for a literal quote.
-- Unquoted fields are trimmed; quote a field to preserve leading or trailing spaces.
+- Unquoted fields are trimmed, as is whitespace around a quoted section; quote a field to preserve leading or trailing spaces.
 - Blank lines are skipped, and missing trailing columns become empty strings.
+- A blank cell is an empty string, not `null`, so map optional columns with `?.takeIf { it.isNotBlank() }`.
 - An unterminated quote, or a row with more non-empty fields than headers, fails loudly rather than silently dropping data.

@@ -4,24 +4,34 @@ package fr.sb.card_composer.data
  * Parses a CSV string into a list of maps, where each map represents a row
  * and its keys are the headers of the CSV.
  *
- * Unquoted fields are trimmed; quoted fields are preserved verbatim so that
- * leading and trailing whitespace can be expressed by quoting.
+ * Unquoted fields are trimmed, as is whitespace surrounding a quoted section;
+ * text inside the quotes is preserved verbatim, so leading and trailing
+ * whitespace can be expressed by quoting.
  *
  * @param csvText The CSV content as a string.
  * @param delimiter The character used to separate fields (default is ',').
  * @return A list of maps representing the CSV data.
+ * @throws IllegalArgumentException if the CSV is malformed: an unterminated
+ * quote, or a row with more non-empty fields than the header declares.
  */
 public fun parseCsv(csvText: String, delimiter: Char = ','): List<Map<String, String>> {
     val lines = mutableListOf<List<String>>()
     val currentField = StringBuilder()
     var inQuotes = false
     var quotedField = false
+    var quotedEnd = -1
     val currentLine = mutableListOf<String>()
 
     fun endField() {
-        currentLine.add(if (quotedField) currentField.toString() else currentField.toString().trim())
+        val value = when {
+            !quotedField -> currentField.toString().trim()
+            quotedEnd >= 0 && currentField.substring(quotedEnd).isBlank() -> currentField.substring(0, quotedEnd)
+            else -> currentField.toString()
+        }
+        currentLine.add(value)
         currentField.clear()
         quotedField = false
+        quotedEnd = -1
     }
 
     val text = csvText.removePrefix("﻿").replace("\r\n", "\n").replace('\r', '\n')
@@ -35,6 +45,7 @@ public fun parseCsv(csvText: String, delimiter: Char = ','): List<Map<String, St
                     i++
                 } else {
                     inQuotes = false
+                    quotedEnd = currentField.length
                 }
             } else {
                 currentField.append(c)
@@ -43,6 +54,7 @@ public fun parseCsv(csvText: String, delimiter: Char = ','): List<Map<String, St
             when (c) {
                 '"' -> {
                     inQuotes = true
+                    if (currentField.isBlank()) currentField.clear()
                     quotedField = true
                 }
                 delimiter -> endField()
@@ -57,7 +69,7 @@ public fun parseCsv(csvText: String, delimiter: Char = ','): List<Map<String, St
         i++
     }
 
-    check(!inQuotes) { "Unterminated quote in CSV" }
+    require(!inQuotes) { "Unterminated quote in CSV" }
 
     if (currentField.isNotEmpty() || quotedField || text.endsWith(delimiter)) {
         endField()

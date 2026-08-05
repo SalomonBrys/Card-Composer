@@ -8,7 +8,7 @@ import java.nio.file.Path
  * An application entrypoint tailored for data-driven card composition from a CSV file.
  * Parses the CSV at startup, maps it to cards, and passes it to the composer.
  *
- * @throws IllegalArgumentException if the CSV contains no card rows.
+ * @throws IllegalArgumentException if the CSV is malformed or contains no card rows.
  */
 public fun cardComposerFromCsvApplication(
     title: String,
