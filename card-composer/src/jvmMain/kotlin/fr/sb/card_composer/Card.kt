@@ -101,6 +101,9 @@ internal val Card.groupKey: String? get() = group?.ifEmpty { null }
 
 internal const val UNGROUPED_LABEL = "Ungrouped"
 
+/** Identifies a card in a deck. */
+internal val Card.key: Pair<String?, String> get() = groupKey to name
+
 internal val Card.fullName get() = groupKey?.let { "$it - $name" } ?: name
 
 internal class CardFace(

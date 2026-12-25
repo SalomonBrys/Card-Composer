@@ -31,6 +31,7 @@ import fr.sb.card_composer.backFace
 import fr.sb.card_composer.export.PngExporter.Bleed
 import fr.sb.card_composer.export.PngExporter.Rotation
 import fr.sb.card_composer.frontFace
+import fr.sb.card_composer.groupKey
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
 import kotlin.io.path.nameWithoutExtension
@@ -102,29 +103,8 @@ internal object PngExporter : Exporter {
     ): Flow<Exporter.Progress> =
         channelFlow {
             val directory = requestDirectoryBlocking() ?: return@channelFlow
-            val faces = ArrayList<Pair<Path, CardFace>>()
-            val backIds = HashSet<String>()
-            cards.forEach { card ->
-                val groupDirectory = if (card.group != null) {
-                    directory.resolve(card.group).also { it.createDirectories() }
-                } else directory
-
-                val frontPath = groupDirectory.resolve("${card.name} - Front.png")
-                faces.add(frontPath to card.frontFace)
-
-                when (card.back.id) {
-                    null -> {
-                        val backPath = groupDirectory.resolve("${card.name} - Back.png")
-                        faces.add(backPath to card.backFace)
-                    }
-
-                    !in backIds -> {
-                        val backPath = groupDirectory.resolve("Back - ${card.back.id}.png")
-                        faces.add(backPath to card.backFace)
-                        backIds.add(card.back.id)
-                    }
-                }
-            }
+            val faces = planPngFiles(cards, directory)
+            faces.map { (path, _) -> path.parent }.distinct().forEach { it.createDirectories() }
             channel.send(Exporter.Progress(0, faces.count()))
 
             coroutineScope {
@@ -191,6 +171,31 @@ internal object PngExporter : Exporter {
         return Path(file.absolutePath)
     }
 
+}
+
+/** Associates each face to export with its file. */
+internal fun planPngFiles(cards: List<Card>, directory: Path): List<Pair<Path, CardFace>> {
+    val faces = ArrayList<Pair<Path, CardFace>>()
+    val backIds = HashSet<String>()
+    cards.forEach { card ->
+        val groupDirectory = card.groupKey?.let { directory.resolve(sanitizeFileName(it)) } ?: directory
+        val cardName = sanitizeFileName(card.name)
+        faces.add(groupDirectory.resolve("$cardName - Front.png") to card.frontFace)
+
+        val backId = card.back.id
+        if (backId == null) {
+            faces.add(groupDirectory.resolve("$cardName - Back.png") to card.backFace)
+        } else if (backIds.add(backId)) {
+            faces.add(groupDirectory.resolve("Back - ${sanitizeFileName(backId)}.png") to card.backFace)
+        }
+    }
+
+    // Most macOS and Windows file systems are case-insensitive.
+    val conflict = faces.groupBy { (path, _) -> path.toString().lowercase() }.values.firstOrNull { it.size > 1 }
+    require(conflict == null) {
+        "Several cards would be exported to the same file: ${conflict!!.joinToString { (path, _) -> "'${directory.relativize(path)}'" }}"
+    }
+    return faces
 }
 
 /**

@@ -93,11 +93,8 @@ public fun CardComposer(
     defaultTheme: ComposerTheme = ComposerTheme.Dark,
 ) {
     remember(cards) {
-        val distinctNames = cards.mapTo(HashSet()) { it.fullName }
-        if (distinctNames.size != cards.size) {
-            val duplicate = distinctNames.first { name -> cards.count { it.fullName == name } > 1 }
-            error("Duplicate card name '$duplicate'")
-        }
+        val duplicate = cards.groupBy { it.key }.values.firstOrNull { it.size > 1 }
+        if (duplicate != null) error("Duplicate card name '${duplicate.first().fullName}'")
     }
 
     val groups = remember(cards) { cards.groupBy { it.groupKey } }
