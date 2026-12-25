@@ -19,6 +19,7 @@ import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.w3c.dom.Element
 
 internal fun pokerFace(content: @Composable BoxScope.() -> Unit) =
     CardFace(CardSize.Poker.portrait, CardTheme.default, content)
@@ -82,5 +83,16 @@ class RenderTest {
         val failure = assertFailsWith<IllegalStateException> { renderImage(pokerFace { error("boom") }) }
         assertEquals("Failed to render test: boom", failure.message)
         assertEquals("boom", generateSequence<Throwable>(failure) { it.cause }.last().message)
+    }
+
+    @Test
+    fun pngContainsItsResolution() {
+        val png = runBlocking { renderCardFaceBitmap("test", pokerFace {}, PngExporter.Bleed.All, null, 300) }
+        val reader = ImageIO.getImageReadersByFormatName("png").next()
+        reader.input = ImageIO.createImageInputStream(png.inputStream())
+        val root = reader.getImageMetadata(0).getAsTree("javax_imageio_png_1.0") as Element
+        val physical = root.getElementsByTagName("pHYs").item(0) as Element
+        assertEquals("11811", physical.getAttribute("pixelsPerUnitXAxis"))
+        assertEquals("meter", physical.getAttribute("unitSpecifier"))
     }
 }

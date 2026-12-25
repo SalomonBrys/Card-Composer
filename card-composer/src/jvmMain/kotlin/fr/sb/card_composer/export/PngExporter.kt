@@ -31,6 +31,8 @@ import fr.sb.card_composer.backFace
 import fr.sb.card_composer.export.PngExporter.Bleed
 import fr.sb.card_composer.export.PngExporter.Rotation
 import fr.sb.card_composer.frontFace
+import java.nio.ByteBuffer
+import java.util.zip.CRC32
 import kotlin.io.path.nameWithoutExtension
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -219,7 +221,7 @@ internal suspend fun renderCardFaceBitmap(
         throw IllegalStateException("Failed to render $name: ${failures.last().message}", failures.last())
     }
 
-// Rendering used to fail sporadically, hence the retries.
+// Retries guard against transient rendering failures.
 private const val RENDER_ATTEMPTS = 3
 
 private fun renderCardFaceBitmapBlocking(
@@ -274,9 +276,28 @@ private fun renderCardFaceBitmapBlocking(
                 }
                 canvas.drawImage(image, 0f, 0f)
                 surface.makeImageSnapshot().use { output ->
-                    output.encodeToData(EncodedImageFormat.PNG)!!.use { it.bytes }
+                    output.encodeToData(EncodedImageFormat.PNG)!!.use { it.bytes }.withPngResolution(pixelPerInch)
                 }
             }
         }
     }
 }
+
+/** Adds a `pHYs` chunk, which holds the resolution, to a PNG that has none. */
+private fun ByteArray.withPngResolution(pixelPerInch: Int): ByteArray {
+    val pixelPerMeter = (pixelPerInch / 0.0254).roundToInt()
+    val chunk = ByteBuffer.allocate(PHYS_DATA_SIZE + 12)
+        .putInt(PHYS_DATA_SIZE)
+        .put("pHYs".toByteArray(Charsets.US_ASCII))
+        .putInt(pixelPerMeter)
+        .putInt(pixelPerMeter)
+        .put(1) // The unit is the meter
+    val crc = CRC32().apply { update(chunk.array(), 4, PHYS_DATA_SIZE + 4) }
+    chunk.putInt(crc.value.toInt())
+    return copyOfRange(0, PNG_HEADER_SIZE) + chunk.array() + copyOfRange(PNG_HEADER_SIZE, size)
+}
+
+private const val PHYS_DATA_SIZE = 9
+
+// Signature (8 bytes) and IHDR chunk (25 bytes), which is always the first one.
+private const val PNG_HEADER_SIZE = 33
