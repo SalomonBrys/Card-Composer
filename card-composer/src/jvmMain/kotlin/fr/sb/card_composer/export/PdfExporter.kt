@@ -245,29 +245,32 @@ internal object PdfExporter : Exporter {
 
     private fun export(cards: List<Card>, output: Path, config: Config): Flow<Exporter.Progress> =
         flow {
-            val groups = cards.exported().groupBy { it.groupKey ?: UNGROUPED_LABEL }
+            val exportedCards = cards.exported()
+            val totalCopies = exportedCards.sumOf { it.count }
+            val groups = exportedCards.groupBy { it.groupKey ?: UNGROUPED_LABEL }
 
             groups.forEach { (groupName, group) ->
                 require(group.map { it.size }.distinct().size == 1) { "All cards of group $groupName be of the same size" }
             }
 
-            var count = 0
+            var exportedCopies = 0
             PDDocument().use { doc ->
                 groups.forEach { (groupName, group) ->
-                    doc.addGroupPages(groupName, group, config).collect { progress ->
-                        count += progress.current
-                        emit(Exporter.Progress(count, cards.size))
+                    doc.addGroupPages(groupName, group, config).collect { pageCopies ->
+                        exportedCopies += pageCopies
+                        emit(Exporter.Progress(exportedCopies, totalCopies))
                     }
                 }
                 doc.save(output.absolutePathString())
             }
         }.flowOn(Dispatchers.IO)
 
+    /** Emits the number of cards of each sheet, once it is added. */
     private fun PDDocument.addGroupPages(
         groupName: String,
         cards: List<Card>,
         config: Config,
-    ): Flow<Exporter.Progress> =
+    ): Flow<Int> =
         flow {
             val pageSize = config.pageSize
             val pageSafeSize = PtSize(pageSize.width - margin * 2, pageSize.height - margin * 2)
@@ -308,7 +311,6 @@ internal object PdfExporter : Exporter {
                     }
                 }
             }.chunked(cardsPerRow).chunked(rowsPerPage).forEach { rows ->
-                var count = 0
                 pageFaceMaker.addFacesPage(
                     rows = rows.map { row -> row.map { "${it.fullName} - Front" to it.frontFace } },
                     invertX = false,
@@ -323,8 +325,7 @@ internal object PdfExporter : Exporter {
                         rotation = if (rotate) PngExporter.Rotation.CounterClockwise else null
                     )
                 }
-                count += rows.sumOf { it.size }
-                emit(Exporter.Progress(count, cards.size))
+                emit(rows.sumOf { it.size })
             }
         }
 

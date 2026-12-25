@@ -58,4 +58,11 @@ class ExportTest {
         assertNotNull(parsePixelPerInch("300"))
         listOf("", "x", "0", "-1", "100000").forEach { assertNull(parsePixelPerInch(it)) }
     }
+
+    @Test
+    fun pdfProgressCountsCopies() {
+        exportPdf(listOf(testCard("a", group = "G", count = 10), testCard("b", count = 2))) { _, progress ->
+            assertEquals(listOf(9, 10, 12).map { Exporter.Progress(it, 12) }, progress)
+        }
+    }
 }
