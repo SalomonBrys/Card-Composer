@@ -17,9 +17,6 @@ kotlin {
             implementation("fr.sb.card-composition:card-composer")
         }
         jvmMain.dependencies {
-            implementation(compose.desktop.currentOs) {
-                exclude("org.jetbrains.compose.material")
-            }
             implementation(libs.kotlinx.coroutines.swing)
         }
     }
