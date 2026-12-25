@@ -136,50 +136,37 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
         val tokens = tokenize(text)
         val started = LinkedList<Pair<Int, Token.Start>>()
 
-        var position = 0
-
-        fun appendText(text: String) {
-            builder.append(text)
-            position += text.length
-        }
-
         fun addStyle(start: Int, id: String, argument: String?) {
             val styleProvider = styles[id]
             if (styleProvider == null) warning("Unknown style id '${id}'")
             else {
-                builder.addStyle(styleProvider(argument), start, position)
+                builder.addStyle(styleProvider(argument), start, builder.length)
             }
         }
 
         tokens.forEach { token ->
             when (token) {
                 is Token.Text -> {
-                    appendText(token.text)
+                    builder.append(token.text)
                 }
                 is Token.Unicode -> {
                     val buffer = ByteBuffer.allocate(4)
                     buffer.putInt(0, token.code)
                     val text = Charsets.UTF_32.decode(buffer).toString()
-                    appendText(text)
+                    builder.append(text)
                 }
                 is Token.InlineContent -> {
                     builder.appendInlineContent(token.id)
-                    position += 1
                 }
                 is Token.Custom -> {
                     val build = customBuilds[token.id]
                     if (build == null) warning("Unknown custom build '${token.id}'")
-                    else {
-                        val previousLength = builder.length
-                        build(builder, token.argument)
-                        val added = builder.length - previousLength
-                        position += added
-                    }
+                    else build(builder, token.argument)
                 }
                 is Token.Start -> {
                     if (token.id == "*" || token.id == "/") warning("Style id cannot be '*' or '/'")
                     else {
-                        started.addFirst(position to token)
+                        started.addFirst(builder.length to token)
                     }
                 }
                 is Token.End -> {

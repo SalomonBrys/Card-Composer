@@ -1,5 +1,6 @@
 package fr.sb.card_composer.composable
 
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,5 +26,15 @@ class TextFormatterTest {
     @Test
     fun insertsUnicodeCharacters() {
         assertEquals("♥ 🂡", TextFormatter().formatted("<#2665> <#1F0A1>").text)
+    }
+
+    @Test
+    fun appendsAfterExistingText() {
+        val text = buildAnnotatedString {
+            append("Cost: ")
+            append(TextFormatter(), "<b>3</b> gold")
+        }
+        val span = text.spanStyles.single()
+        assertEquals("3", text.text.substring(span.start, span.end))
     }
 }
