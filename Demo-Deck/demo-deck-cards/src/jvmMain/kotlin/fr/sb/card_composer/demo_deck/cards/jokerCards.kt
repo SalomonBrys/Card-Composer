@@ -73,7 +73,7 @@ fun jokerCards() =
                 ) {
                     Icon(
                         icon = Icons.Rounded.Stars,
-                        modifier = it
+                        modifier = Modifier
                             .size(8.mm)
                             .then(color)
                     )
