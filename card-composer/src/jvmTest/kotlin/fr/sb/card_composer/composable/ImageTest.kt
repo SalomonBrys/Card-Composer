@@ -8,8 +8,8 @@ import fr.sb.card_composer.export.renderImage
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
-import kotlin.io.path.div
 import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.div
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test

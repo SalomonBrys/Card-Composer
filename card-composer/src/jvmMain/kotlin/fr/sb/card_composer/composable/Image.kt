@@ -23,9 +23,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import fr.sb.card_composer.mm
-import java.nio.file.attribute.FileTime
 import kotlin.io.path.getLastModifiedTime
 import org.jetbrains.compose.resources.decodeToSvgPainter
 import java.nio.file.Path
@@ -55,26 +55,51 @@ private fun MissingImage(
     }
 }
 
-// Used as a key, so that an image is reloaded when its file changes.
-private fun Path.lastModified(): FileTime? = if (exists()) getLastModifiedTime() else null
-
-private fun ByteArray.decodeToBitmapPainter(filterQuality: FilterQuality): Painter =
-    BitmapPainter(decodeToImageBitmap(), filterQuality = filterQuality)
-
-/** Returns null if the image is missing or cannot be read. */
+/** Remembers what is read from a file, until the file or a [key] changes. */
 @Composable
-private fun rememberPainterOrNull(path: Path, isSvg: Boolean, filterQuality: FilterQuality): Painter? {
+private fun <T> rememberFile(path: Path, vararg key: Any?, read: () -> T): T {
+    val lastModified = if (path.exists()) path.getLastModifiedTime() else null
+    return remember(path, lastModified, *key, calculation = read)
+}
+
+private fun Path.readBitmapPainter(filterQuality: FilterQuality): Painter =
+    BitmapPainter(readBytes().decodeToImageBitmap(), filterQuality = filterQuality)
+
+private fun Path.readSvgPainter(density: Density): Painter =
+    readBytes().decodeToSvgPainter(density)
+
+/** Displays a placeholder if the file is missing or cannot be read. */
+@Composable
+private fun FileImage(
+    path: Path,
+    isSvg: Boolean,
+    modifier: Modifier,
+    alignment: Alignment,
+    contentScale: ContentScale,
+    alpha: Float,
+    colorFilter: ColorFilter?,
+    filterQuality: FilterQuality,
+) {
     val density = LocalDensity.current
-    return remember(path, path.lastModified(), isSvg, filterQuality, density) {
-        if (!path.exists()) return@remember null
+    val painter = rememberFile(path, isSvg, filterQuality, density) {
+        if (!path.exists()) return@rememberFile null
         try {
-            val bytes = path.readBytes()
-            if (isSvg) bytes.decodeToSvgPainter(density) else bytes.decodeToBitmapPainter(filterQuality)
+            if (isSvg) path.readSvgPainter(density) else path.readBitmapPainter(filterQuality)
         } catch (e: Exception) {
             System.err.println("Could not read image $path: ${e.message}")
             null
         }
     }
+
+    if (painter == null) MissingImage(path.name, modifier)
+    else Image(
+        painter = painter,
+        modifier = modifier,
+        alignment = alignment,
+        contentScale = contentScale,
+        alpha = alpha,
+        colorFilter = colorFilter,
+    )
 }
 
 @Composable
@@ -82,9 +107,7 @@ public fun rememberSvgPainter(
     path: Path,
 ): Painter {
     val density = LocalDensity.current
-    return remember(path, path.lastModified(), density) {
-        path.readBytes().decodeToSvgPainter(density)
-    }
+    return rememberFile(path, density) { path.readSvgPainter(density) }
 }
 
 @Composable
@@ -101,20 +124,15 @@ public fun Svg(
     alpha: Float = DefaultAlpha,
     colorFilter: ColorFilter? = null,
 ) {
-    val painter = rememberPainterOrNull(path, isSvg = true, FilterQuality.High)
-    if (painter == null) {
-        MissingImage(path.name, modifier)
-        return
-    }
-
-    Image(
-        painter = painter,
-        contentDescription = null,
+    FileImage(
+        path = path,
+        isSvg = true,
         modifier = modifier,
         alignment = alignment,
         contentScale = contentScale,
         alpha = alpha,
         colorFilter = colorFilter,
+        filterQuality = FilterQuality.High,
     )
 }
 
@@ -123,9 +141,7 @@ public fun rememberBitmapPainter(
     path: Path,
     filterQuality: FilterQuality = FilterQuality.High,
 ): Painter {
-    return remember(path, path.lastModified(), filterQuality) {
-        path.readBytes().decodeToBitmapPainter(filterQuality)
-    }
+    return rememberFile(path, filterQuality) { path.readBitmapPainter(filterQuality) }
 }
 
 @Composable
@@ -166,20 +182,15 @@ public fun Image(
     colorFilter: ColorFilter? = null,
     filterQuality: FilterQuality = FilterQuality.High,
 ) {
-    val painter = rememberPainterOrNull(path, isSvg = path.extension.equals("svg", ignoreCase = true), filterQuality)
-    if (painter == null) {
-        MissingImage(path.name, modifier)
-        return
-    }
-
-    Image(
-        painter = painter,
-        contentDescription = null,
+    FileImage(
+        path = path,
+        isSvg = path.extension.equals("svg", ignoreCase = true),
         modifier = modifier,
         alignment = alignment,
         contentScale = contentScale,
         alpha = alpha,
         colorFilter = colorFilter,
+        filterQuality = filterQuality,
     )
 }
 
