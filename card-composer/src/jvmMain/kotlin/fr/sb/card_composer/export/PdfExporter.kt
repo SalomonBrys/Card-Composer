@@ -429,7 +429,7 @@ internal object PdfExporter : Exporter {
                     }
 
                     if (withMarks) {
-                        stream.setLineWidth(0.5.mm.value)
+                        stream.setLineWidth(0.1.mm.value)
                         stream.setStrokingColor(0.0f, 0.0f, 0.0f)
                         val markLength = grid.markLength
 
