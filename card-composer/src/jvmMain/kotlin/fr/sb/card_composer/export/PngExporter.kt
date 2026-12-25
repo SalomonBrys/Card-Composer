@@ -35,6 +35,7 @@ import fr.sb.card_composer.groupKey
 import java.awt.Dialog
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
+import javax.swing.JFileChooser
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.writeText
 import kotlinx.coroutines.CancellationException
@@ -159,7 +160,20 @@ internal object PngExporter : Exporter {
         Clockwise, CounterClockwise
     }
 
-    override fun requestOutput(parent: Dialog): Path? {
+    override fun requestOutput(parent: Dialog): Path? =
+        if (System.getProperty("os.name").startsWith("Mac")) requestDirectoryOnMac(parent)
+        else requestDirectoryWithSwing(parent)
+
+    private fun requestDirectoryWithSwing(parent: Dialog): Path? {
+        val chooser = JFileChooser()
+        chooser.dialogTitle = "Output Directory"
+        chooser.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+        if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return null
+        return chooser.selectedFile.absoluteFile.toPath()
+    }
+
+    // FileDialog is the native dialog, but it can only select directories on macOS.
+    private fun requestDirectoryOnMac(parent: Dialog): Path? {
         val property = "apple.awt.fileDialogForDirectories"
         val previousValue = System.getProperty(property)
         System.setProperty(property, "true")
