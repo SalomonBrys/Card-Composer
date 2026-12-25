@@ -128,6 +128,7 @@ public fun Image(
         contentScale = contentScale,
         alpha = alpha,
         colorFilter = colorFilter,
+        filterQuality = filterQuality,
     )
 }
 
