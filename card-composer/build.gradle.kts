@@ -16,11 +16,12 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.compose.runtime)
-            implementation(libs.compose.foundation)
+            // Types of these libraries are part of the public API
+            api(libs.compose.runtime)
+            api(libs.compose.foundation)
+            api(libs.compose.ui)
             implementation(libs.compose.material3)
             implementation(libs.compose.materialIcons)
-            implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
         }
         jvmMain.dependencies {
