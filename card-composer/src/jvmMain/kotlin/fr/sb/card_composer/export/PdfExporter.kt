@@ -189,6 +189,8 @@ internal object PdfExporter : Exporter {
             value = pixelPerInch,
             onValueChange = { pixelPerInch = it },
             label = { Text("Pixel per inch") },
+            isError = parsePixelPerInch(pixelPerInch) == null,
+            singleLine = true,
             modifier = Modifier
                 .width(128.dp)
         )
@@ -215,11 +217,33 @@ internal object PdfExporter : Exporter {
 
     }
 
-    override fun isConfigValid(): Boolean = pixelPerInch.toIntOrNull()?.takeIf { it > 0 } != null
+    override fun isConfigValid(): Boolean = parsePixelPerInch(pixelPerInch) != null
 
     private val margin = 5.mm
 
+    private class Config(
+        val pageSize: PtSize,
+        val orientation: Orientation,
+        val withBacks: Boolean,
+        val forcePageOrientation: Boolean,
+        val pixelPerInch: Int,
+    )
+
+    private fun currentConfig() = Config(
+        pageSize = when (orientation) {
+            Orientation.Portrait -> format.size
+            Orientation.Landscape -> PtSize(format.size.height, format.size.width)
+        },
+        orientation = orientation,
+        withBacks = withBacks,
+        forcePageOrientation = forcePageOrientation,
+        pixelPerInch = requireNotNull(parsePixelPerInch(pixelPerInch)) { "Invalid resolution" },
+    )
+
     override fun export(cards: List<Card>, output: Path): Flow<Exporter.Progress> =
+        export(cards, output, currentConfig())
+
+    private fun export(cards: List<Card>, output: Path, config: Config): Flow<Exporter.Progress> =
         flow {
             val groups = cards.exported().groupBy { it.groupKey ?: UNGROUPED_LABEL }
 
@@ -230,7 +254,7 @@ internal object PdfExporter : Exporter {
             var count = 0
             PDDocument().use { doc ->
                 groups.forEach { (groupName, group) ->
-                    doc.addGroupPages(groupName, group).collect { progress ->
+                    doc.addGroupPages(groupName, group, config).collect { progress ->
                         count += progress.current
                         emit(Exporter.Progress(count, cards.size))
                     }
@@ -242,16 +266,14 @@ internal object PdfExporter : Exporter {
     private fun PDDocument.addGroupPages(
         groupName: String,
         cards: List<Card>,
+        config: Config,
     ): Flow<Exporter.Progress> =
         flow {
-            val pageSize = when (orientation) {
-                Orientation.Portrait -> format.size
-                Orientation.Landscape -> PtSize(format.size.height, format.size.width)
-            }
+            val pageSize = config.pageSize
             val pageSafeSize = PtSize(pageSize.width - margin * 2, pageSize.height - margin * 2)
             val originalCardSize = cards.first().size
             val originalCardOrientation = if (CardSize.isPortrait(originalCardSize)) Orientation.Portrait else Orientation.Landscape
-            val rotate = forcePageOrientation && (orientation != originalCardOrientation)
+            val rotate = config.forcePageOrientation && (config.orientation != originalCardOrientation)
             val cardSize =
                 if (rotate) PtSize(originalCardSize.height, originalCardSize.width)
                 else originalCardSize
@@ -276,6 +298,7 @@ internal object PdfExporter : Exporter {
                 bleedSize = CardSize.bleed,
                 cardsPerRow = cardsPerRow,
                 rowsPerPage = rowsPerPage,
+                pixelPerInch = config.pixelPerInch,
             )
 
             buildList {
@@ -292,7 +315,7 @@ internal object PdfExporter : Exporter {
                     withMarks = true,
                     rotation = if (rotate) PngExporter.Rotation.Clockwise else null
                 )
-                if (withBacks) {
+                if (config.withBacks) {
                     pageFaceMaker.addFacesPage(
                         rows = rows.map { row -> row.map { "${it.fullName} - Back" to it.backFace } },
                         invertX = true,
@@ -313,6 +336,7 @@ internal object PdfExporter : Exporter {
         val bleedSize : Pt,
         val cardsPerRow: Int,
         val rowsPerPage: Int,
+        val pixelPerInch: Int,
     ) {
         suspend fun addFacesPage(
             rows: List<List<Pair<String, CardFace>>>,
@@ -350,7 +374,7 @@ internal object PdfExporter : Exporter {
                                     face = face,
                                     bleed = bleed,
                                     rotation = rotation,
-                                    pixelPerInch = pixelPerInch.toInt(),
+                                    pixelPerInch = pixelPerInch,
                                 )
                             },
                             bleed = bleed,

@@ -74,6 +74,8 @@ internal object PngExporter : Exporter {
             value = pixelPerInch,
             onValueChange = { pixelPerInch = it },
             label = { Text("Pixel per inch") },
+            isError = parsePixelPerInch(pixelPerInch) == null,
+            singleLine = true,
             modifier = Modifier
                 .width(128.dp)
         )
@@ -97,13 +99,17 @@ internal object PngExporter : Exporter {
         }
     }
 
-    override fun isConfigValid(): Boolean = pixelPerInch.toIntOrNull()?.takeIf { it > 0 } != null
+    override fun isConfigValid(): Boolean = parsePixelPerInch(pixelPerInch) != null
 
     override fun export(
         cards: List<Card>,
         output: Path,
-    ): Flow<Exporter.Progress> =
-        channelFlow {
+    ): Flow<Exporter.Progress> {
+        val withBleed = withBleed
+        val forcePortrait = forcePortrait
+        val pixelPerInch = requireNotNull(parsePixelPerInch(pixelPerInch)) { "Invalid resolution" }
+
+        return channelFlow {
             val exportedCards = cards.exported()
             val faces = planPngFiles(exportedCards, output)
             faces.map { (path, _) -> path.parent }.distinct().forEach { it.createDirectories() }
@@ -119,7 +125,7 @@ internal object PngExporter : Exporter {
                             face = face,
                             bleed = if (withBleed) Bleed.All else Bleed.None,
                             rotation = if (forcePortrait && CardSize.isLandscape(face.size)) Rotation.Clockwise else null,
-                            pixelPerInch = pixelPerInch.toInt(),
+                            pixelPerInch = pixelPerInch,
                         )
                         path.writeBytes(pngBytes)
                         countFlow.update { it + 1 }
@@ -137,6 +143,7 @@ internal object PngExporter : Exporter {
             }
 
         }.flowOn(Dispatchers.IO)
+    }
 
     internal data class Bleed(
         val top: Boolean = false,

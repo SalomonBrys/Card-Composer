@@ -21,6 +21,7 @@ internal sealed interface Exporter {
      */
     fun requestOutput(parent: Dialog): Path?
 
+    /** Exports with the configuration as it is when this function is called: later changes are ignored. */
     fun export(cards: List<Card>, output: Path): Flow<Progress>
 
     data class Progress(
@@ -44,3 +45,9 @@ internal fun List<Card>.exported(): List<Card> {
     }
     return exported
 }
+
+private const val MAX_PIXEL_PER_INCH = 1200
+
+/** Returns null if the text is not a supported resolution. */
+internal fun parsePixelPerInch(text: String): Int? =
+    text.trim().toIntOrNull()?.takeIf { it in 1..MAX_PIXEL_PER_INCH }
