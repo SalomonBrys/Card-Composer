@@ -50,7 +50,6 @@ import org.jetbrains.skia.ImageInfo
 import java.awt.FileDialog
 import java.awt.Frame
 import java.nio.file.Path
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
@@ -96,7 +95,6 @@ internal object PngExporter : Exporter {
 
     override fun isConfigValid(): Boolean = pixelPerInch.toIntOrNull()?.takeIf { it > 0 } != null
 
-    @OptIn(ExperimentalAtomicApi::class)
     override fun export(
         cards: List<Card>,
     ): Flow<Exporter.Progress> =

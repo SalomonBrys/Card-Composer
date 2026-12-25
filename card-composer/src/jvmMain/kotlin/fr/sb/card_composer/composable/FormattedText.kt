@@ -8,7 +8,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import java.nio.ByteBuffer
-import kotlin.text.get
 
 
 private val ftToken = Regex("""\\<|<(?<type>[/!#@])?(?<commands>[a-zA-Z0-9_|,/!#@:*+-]+)>""")

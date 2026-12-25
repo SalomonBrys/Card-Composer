@@ -21,7 +21,6 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.materialIcons)
             implementation(libs.compose.ui)
-            implementation(libs.compose.components.uiToolingPreview)
             implementation(libs.compose.components.resources)
         }
         jvmMain.dependencies {

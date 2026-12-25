@@ -7,7 +7,6 @@ kotlinx-coroutines = "1.11.0"           # https://github.com/Kotlin/kotlinx.coro
 pdfBox = "3.0.7"                        # https://pdfbox.apache.org/index.html
 
 [libraries]
-compose-components-uiToolingPreview = { module = "org.jetbrains.compose.components:components-ui-tooling-preview", version.ref = "compose-multiplatform" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }

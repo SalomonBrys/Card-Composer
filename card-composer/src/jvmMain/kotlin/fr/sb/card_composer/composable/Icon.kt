@@ -19,7 +19,7 @@ import fr.sb.card_composer.CardTheme
 
 
 @Composable
-private fun Modifier.defaultSizeFor(painter: Painter): Modifier {
+private fun Modifier.defaultSize(): Modifier {
     val density = LocalDensity.current
     val fontSize = CardTheme.textStyle.fontSize
     return this.then(
@@ -55,7 +55,7 @@ public fun Icon(
     Box(
         modifier
             .toolingGraphicsLayer()
-            .defaultSizeFor(painter)
+            .defaultSize()
             .paint(painter, colorFilter = colorFilter, contentScale = ContentScale.Fit)
     )
 }
