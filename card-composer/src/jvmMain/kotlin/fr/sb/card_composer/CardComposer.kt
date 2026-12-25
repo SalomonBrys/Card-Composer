@@ -64,7 +64,7 @@ public fun cardComposerApplication(
     title: String,
     cards: @Composable () -> List<Card>,
 ): Unit = application {
-    val keyEventFlow = remember { MutableSharedFlow<ComposerKeyEvent>(1) }
+    val keyEventFlow = remember { MutableSharedFlow<ComposerKeyEvent>(extraBufferCapacity = 1) }
 
     Window(
         onCloseRequest = ::exitApplication,
