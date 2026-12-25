@@ -248,3 +248,7 @@ This will open a window where you can:
 - Browse through all your defined cards.
 - Toggle between light and dark mode for the UI.
 - Export all cards or specific groups to PNG or PDF using the export dialog.
+
+## License
+
+Card Composer is available under the [MIT License](LICENSE).

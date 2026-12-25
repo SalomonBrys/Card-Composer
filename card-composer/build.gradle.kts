@@ -35,6 +35,19 @@ kotlin {
 }
 
 publishing {
+    publications.withType<MavenPublication>().configureEach {
+        pom {
+            name = "Card Composer"
+            description = "Create and print board game cards with Compose Desktop"
+            url = "https://github.com/salomonbrys/Card-Composer"
+            licenses {
+                license {
+                    name = "MIT"
+                    url = "https://opensource.org/licenses/MIT"
+                }
+            }
+        }
+    }
     repositories {
         maven {
             name = "GitHubPackages"
