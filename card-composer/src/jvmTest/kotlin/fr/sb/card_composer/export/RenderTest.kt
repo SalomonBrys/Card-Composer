@@ -13,7 +13,9 @@ import fr.sb.card_composer.CardFace
 import fr.sb.card_composer.CardSize
 import fr.sb.card_composer.CardTheme
 import fr.sb.card_composer.mm
+import javax.swing.SwingUtilities
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
@@ -94,5 +96,12 @@ class RenderTest {
         val physical = root.getElementsByTagName("pHYs").item(0) as Element
         assertEquals("11811", physical.getAttribute("pixelsPerUnitXAxis"))
         assertEquals("meter", physical.getAttribute("unitSpecifier"))
+    }
+
+    @Test
+    fun cardsAreRenderedOnTheUiThread() {
+        var onUiThread = false
+        renderImage(pokerFace { onUiThread = SwingUtilities.isEventDispatchThread() })
+        assertTrue(onUiThread)
     }
 }

@@ -41,7 +41,6 @@ import kotlin.io.path.writeText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
@@ -49,15 +48,17 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import java.awt.FileDialog
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.skia.Surface
 
 internal object PngExporter : Exporter {
@@ -243,30 +244,27 @@ internal suspend fun renderCardFaceBitmap(
     rotation: Rotation?,
     pixelPerInch: Int,
 ): ByteArray =
-    withContext(Dispatchers.Default) {
-        val failures = ArrayList<Exception>()
-        repeat(RENDER_ATTEMPTS) { attempt ->
-            if (attempt > 0) delay(50.milliseconds)
+    // The number of images in memory is limited, as they are rendered faster than they are encoded.
+    renderSemaphore.withPermit {
+        // Compose has global caches that are not thread-safe: rendering outside of the UI thread silently corrupts cards.
+        val image = withContext(Dispatchers.Main) {
             try {
-                return@withContext renderCardFaceBitmapBlocking(face, bleed, rotation, pixelPerInch)
+                renderCardFaceImage(face, pixelPerInch)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failures.add(e)
+                throw IllegalStateException("Failed to render $name: ${e.message}", e)
             }
         }
-        throw IllegalStateException("Failed to render $name: ${failures.last().message}", failures.last())
+        withContext(Dispatchers.Default) {
+            image.use { encodeCardFace(it, bleed, rotation, pixelPerInch) }
+        }
     }
 
-// Retries guard against transient rendering failures.
-private const val RENDER_ATTEMPTS = 3
+private val renderSemaphore = Semaphore(Runtime.getRuntime().availableProcessors())
 
-private fun renderCardFaceBitmapBlocking(
-    face: CardFace,
-    bleed: Bleed,
-    rotation: Rotation?,
-    pixelPerInch: Int,
-): ByteArray {
+/** Renders a card face with its bleed on all sides. Must be called on the UI thread. */
+private fun renderCardFaceImage(face: CardFace, pixelPerInch: Int): Image {
     val pixelPerPt = pixelPerInch / PT_PER_INCH
     val density = Density(pixelPerPt)
     val fullCardSize = CardSize.fullSize(face.size)
@@ -290,32 +288,34 @@ private fun renderCardFaceBitmapBlocking(
     }.use { scene ->
         // https://youtrack.jetbrains.com/issue/CMP-6227
         scene.render().close()
-        return scene.render(0).use { image ->
-            val rotatedWidth = if (rotation == null) image.width else image.height
-            val rotatedHeight = if (rotation == null) image.height else image.width
-            // The bleed to keep is relative to the output, so it must be cropped after the rotation.
-            val outerBleeding = with(density) { CardSize.bleed.toPx().roundToInt() }
-            val outputInfo = ImageInfo(
-                colorInfo = image.imageInfo.colorInfo,
-                width = rotatedWidth - outerBleeding * bleed.horizontalCrops,
-                height = rotatedHeight - outerBleeding * bleed.verticalCrops,
-            )
-            Surface.makeRaster(outputInfo).use { surface ->
-                val canvas = surface.canvas
-                canvas.translate(
-                    dx = if (bleed.left) 0f else -outerBleeding.toFloat(),
-                    dy = if (bleed.top) 0f else -outerBleeding.toFloat(),
-                )
-                when (rotation) {
-                    null -> {}
-                    Rotation.Clockwise -> canvas.translate(rotatedWidth.toFloat(), 0f).rotate(90f)
-                    Rotation.CounterClockwise -> canvas.translate(0f, rotatedHeight.toFloat()).rotate(-90f)
-                }
-                canvas.drawImage(image, 0f, 0f)
-                surface.makeImageSnapshot().use { output ->
-                    output.encodeToData(EncodedImageFormat.PNG)!!.use { it.bytes }.withPngResolution(pixelPerInch)
-                }
-            }
+        return scene.render(0)
+    }
+}
+
+private fun encodeCardFace(image: Image, bleed: Bleed, rotation: Rotation?, pixelPerInch: Int): ByteArray {
+    val rotatedWidth = if (rotation == null) image.width else image.height
+    val rotatedHeight = if (rotation == null) image.height else image.width
+    // The bleed to keep is relative to the output, so it must be cropped after the rotation.
+    val outerBleeding = (CardSize.bleed.value * pixelPerInch / PT_PER_INCH).roundToInt()
+    val outputInfo = ImageInfo(
+        colorInfo = image.imageInfo.colorInfo,
+        width = rotatedWidth - outerBleeding * bleed.horizontalCrops,
+        height = rotatedHeight - outerBleeding * bleed.verticalCrops,
+    )
+    Surface.makeRaster(outputInfo).use { surface ->
+        val canvas = surface.canvas
+        canvas.translate(
+            dx = if (bleed.left) 0f else -outerBleeding.toFloat(),
+            dy = if (bleed.top) 0f else -outerBleeding.toFloat(),
+        )
+        when (rotation) {
+            null -> {}
+            Rotation.Clockwise -> canvas.translate(rotatedWidth.toFloat(), 0f).rotate(90f)
+            Rotation.CounterClockwise -> canvas.translate(0f, rotatedHeight.toFloat()).rotate(-90f)
+        }
+        canvas.drawImage(image, 0f, 0f)
+        return surface.makeImageSnapshot().use { output ->
+            output.encodeToData(EncodedImageFormat.PNG)!!.use { it.bytes }.withPngResolution(pixelPerInch)
         }
     }
 }
