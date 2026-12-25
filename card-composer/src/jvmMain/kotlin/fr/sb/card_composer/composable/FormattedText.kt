@@ -28,8 +28,8 @@ private val ftToken = Regex("""\\<|<(?<type>[/!#@])?(?<commands>[a-zA-Z0-9_|,/!#
  *
  * - **Style Start**: `<id>` or `<id:argument>` - Starts applying a style with the given id and optional argument
  * - **Style End**: `</id>` - Ends the style with the given id
- * - **End Any**: `</>` - Ends the most recently started style
- * - **End All**: `</*>` - Ends all currently active styles */
+ * - **End Any**: `<//>` - Ends the most recently started style
+ * - **End All**: an end tag whose id is `*` - Ends all currently active styles
  * - **Inline Content**: `<!id>` - Inserts inline content with the given id
  * - **Unicode**: `<#hexcode>` - Inserts a Unicode character using UTF-32 hexadecimal code
  * - **Custom Build**: `<@id>` or `<@id:argument>` - Executes a custom build function with the given id and optional argument
