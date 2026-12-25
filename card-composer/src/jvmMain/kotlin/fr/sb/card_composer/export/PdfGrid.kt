@@ -18,7 +18,8 @@ internal class PdfGrid(
         private val minMarkLength = 2.mm
         private val maxMarkLength = 5.mm
 
-        private fun countFitting(available: Pt, size: Pt): Int = floor(available / size).toInt()
+        // The tolerance absorbs rounding errors when cards exactly fill the available space.
+        private fun countFitting(available: Pt, size: Pt): Int = floor(available / size + 0.001f).toInt()
 
         /** @param printerMargin The area along the edges of the page where nothing must be printed. */
         fun compute(groupName: String, pageSize: PtSize, cardSize: PtSize, printerMargin: Pt): PdfGrid {

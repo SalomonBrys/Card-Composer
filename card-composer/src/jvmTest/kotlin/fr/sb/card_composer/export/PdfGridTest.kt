@@ -45,4 +45,12 @@ class PdfGridTest {
         assertFailsWith<IllegalArgumentException> { grid(a4, PtSize(209.mm, 50.mm)) }
         assertFailsWith<IllegalArgumentException> { grid(a4, PtSize(50.mm, 296.mm)) }
     }
+
+    @Test
+    fun cardsCanExactlyFillThePage() {
+        for (width in 20..200) for (count in 1..8) {
+            val page = PtSize((width * count).mm + (2.5.mm + 2.mm + CardSize.bleed) * 2, 297.mm)
+            assertEquals(count, grid(page, PtSize(width.mm, 50.mm)).cardsPerRow, "$count cards of $width mm")
+        }
+    }
 }
