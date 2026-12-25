@@ -76,6 +76,11 @@ public interface CardSize {
     }
 }
 
+/**
+ * @property name The name of the card, which must be unique in its group.
+ * @property group The group of the card, used to browse and to organize exports.
+ * @property count The number of copies to print. A card with a count of 0 is not exported.
+ */
 public data class Card(
     val size: PtSize,
     val theme: CardTheme,
@@ -85,6 +90,15 @@ public data class Card(
     val count: Int = 1,
     val front: @Composable BoxScope.() -> Unit,
 ) {
+    init {
+        require(count >= 0) { "The count of card '$name' must not be negative" }
+    }
+
+    /**
+     * @property id Identifies a back shared by several cards, which must then have the same size.
+     *   Only one of the backs that have the same id is exported: their contents must be the same.
+     *   If null, the back is specific to its card.
+     */
     public data class Back(
         val id: String? = null,
         val theme: CardTheme? = null,

@@ -129,7 +129,14 @@ jvmMain.dependencies {
 The `Card.Back` class has an `id` property. This ID is crucial when exporting to PNG:
 
 1. **If `id` is null**: The exporter assumes this card has a unique back. It will export it as `CardName - Back.png`.
-2. **If `id` is provided**: The exporter treats it as a shared back. It will export only one file named `Back - {id}.png` for all cards sharing that same ID. This is much more efficient for professional printing services where many cards share the same back design.
+2. **If `id` is provided**: The exporter treats it as a shared back. It will export only one file named `Back - {id}.png`, in the root of the output directory, for all cards sharing that same ID. These cards must have the same size, and their backs the same content. This is much more efficient for professional printing services where many cards share the same back design.
+
+## Number of Copies
+
+The `count` property of `Card` is the number of copies of the card, `1` by default. A card with a count of `0` is not exported.
+
+- The **PDF** export prints each card as many times as requested.
+- The **PNG** export creates one file per face. If a card has a count other than `1`, it also creates a `Cards.csv` file that lists the count of every card.
 
 ## FormattedText
 

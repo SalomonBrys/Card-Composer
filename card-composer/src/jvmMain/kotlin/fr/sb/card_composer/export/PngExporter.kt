@@ -35,6 +35,7 @@ import fr.sb.card_composer.groupKey
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
 import kotlin.io.path.nameWithoutExtension
+import kotlin.io.path.writeText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -103,8 +104,10 @@ internal object PngExporter : Exporter {
     ): Flow<Exporter.Progress> =
         channelFlow {
             val directory = requestDirectoryBlocking() ?: return@channelFlow
-            val faces = planPngFiles(cards, directory)
+            val exportedCards = cards.exported()
+            val faces = planPngFiles(exportedCards, directory)
             faces.map { (path, _) -> path.parent }.distinct().forEach { it.createDirectories() }
+            pngManifest(exportedCards)?.let { directory.resolve("Cards.csv").writeText(it) }
             channel.send(Exporter.Progress(0, faces.count()))
 
             coroutineScope {
@@ -186,7 +189,8 @@ internal fun planPngFiles(cards: List<Card>, directory: Path): List<Pair<Path, C
         if (backId == null) {
             faces.add(groupDirectory.resolve("$cardName - Back.png") to card.backFace)
         } else if (backIds.add(backId)) {
-            faces.add(groupDirectory.resolve("Back - ${sanitizeFileName(backId)}.png") to card.backFace)
+            // Cards of several groups can share the same back.
+            faces.add(directory.resolve("Back - ${sanitizeFileName(backId)}.png") to card.backFace)
         }
     }
 
@@ -196,6 +200,14 @@ internal fun planPngFiles(cards: List<Card>, directory: Path): List<Pair<Path, C
         "Several cards would be exported to the same file: ${conflict!!.joinToString { (path, _) -> "'${directory.relativize(path)}'" }}"
     }
     return faces
+}
+
+/** Lists the number of copies of each card as CSV, or returns null if there is one of each. */
+internal fun pngManifest(cards: List<Card>): String? {
+    if (cards.all { it.count == 1 }) return null
+    fun csv(vararg values: String) = values.joinToString(",", postfix = "\n") { "\"${it.replace("\"", "\"\"")}\"" }
+    return csv("Group", "Name", "Count") +
+            cards.joinToString("") { csv(it.groupKey.orEmpty(), it.name, it.count.toString()) }
 }
 
 /**

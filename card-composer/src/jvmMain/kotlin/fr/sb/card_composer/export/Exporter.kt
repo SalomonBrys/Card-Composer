@@ -25,3 +25,13 @@ internal sealed interface Exporter {
         }
     }
 }
+
+/** The cards that have at least one copy, after having checked that shared backs are consistent. */
+internal fun List<Card>.exported(): List<Card> {
+    val exported = filter { it.count > 0 }
+    require(exported.isNotEmpty()) { "There is no card to export" }
+    exported.filter { it.back.id != null }.groupBy { it.back.id }.forEach { (id, cards) ->
+        require(cards.distinctBy { it.size }.size == 1) { "All cards that share the back '$id' must be of the same size" }
+    }
+    return exported
+}

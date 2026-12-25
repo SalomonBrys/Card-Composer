@@ -218,7 +218,7 @@ internal object PdfExporter : Exporter {
 
     override fun export(cards: List<Card>): Flow<Exporter.Progress> =
         flow {
-            val groups = cards.groupBy { it.groupKey ?: UNGROUPED_LABEL }
+            val groups = cards.exported().groupBy { it.groupKey ?: UNGROUPED_LABEL }
 
             groups.forEach { (groupName, group) ->
                 require(group.map { it.size }.distinct().size == 1) { "All cards of group $groupName be of the same size" }
