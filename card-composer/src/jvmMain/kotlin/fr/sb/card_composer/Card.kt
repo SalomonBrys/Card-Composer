@@ -96,7 +96,12 @@ internal val Card.frontFace get() = CardFace(size, theme, front)
 
 internal val Card.backFace get() = CardFace(size, back.theme ?: theme, back.content)
 
-internal val Card.fullName get() = group?.let { "$it - $name" } ?: name
+/** The group of the card, or null if it has none. */
+internal val Card.groupKey: String? get() = group?.ifEmpty { null }
+
+internal const val UNGROUPED_LABEL = "Ungrouped"
+
+internal val Card.fullName get() = groupKey?.let { "$it - $name" } ?: name
 
 internal class CardFace(
     val size: PtSize,

@@ -80,6 +80,11 @@ public fun cardComposerApplication(
 }
 
 
+/** Shows only the cards of a [group], or the cards without a group if it is null. */
+private data class GroupFilter(val group: String?) {
+    val label: String get() = group ?: UNGROUPED_LABEL
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 public fun CardComposer(
@@ -95,7 +100,7 @@ public fun CardComposer(
         }
     }
 
-    val groups = remember(cards) { cards.groupByTo(LinkedHashMap()) { it.group ?: "" } }
+    val groups = remember(cards) { cards.groupBy { it.groupKey } }
 
     var theme by remember { mutableStateOf(defaultTheme) }
     MaterialTheme(
@@ -110,12 +115,11 @@ public fun CardComposer(
                 Modifier
                     .fillMaxSize()
             ) {
-                var cardGroup by remember { mutableStateOf("") }
+                var groupFilter: GroupFilter? by remember { mutableStateOf(null) }
                 var cardIndex by remember { mutableStateOf(0) }
 
-                val cardList = remember(cards, cardGroup) {
-                    if (cardGroup == "") cards
-                    else groups[cardGroup]!!
+                val cardList = remember(cards, groupFilter) {
+                    groupFilter?.let { groups[it.group]!! } ?: cards
                 }
 
                 val updatedCardList by rememberUpdatedState(cardList)
@@ -187,7 +191,7 @@ public fun CardComposer(
                                 onExpandedChange = { groupsExpanded = it },
                             ) {
                                 OutlinedTextField(
-                                    value = cardGroup.takeIf(String::isNotEmpty) ?: "All",
+                                    value = groupFilter?.label ?: "All",
                                     onValueChange = {},
                                     readOnly = true,
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = groupsExpanded) },
@@ -206,17 +210,17 @@ public fun CardComposer(
                                         text = { Text("All") },
                                         onClick = {
                                             cardIndex = 0
-                                            cardGroup = ""
+                                            groupFilter = null
                                             groupsExpanded = false
                                         },
                                     )
                                     HorizontalDivider()
-                                    groups.keys.forEach { groupName ->
+                                    groups.keys.map(::GroupFilter).forEach { filter ->
                                         DropdownMenuItem(
-                                            text = { Text(groupName) },
+                                            text = { Text(filter.label) },
                                             onClick = {
                                                 cardIndex = 0
-                                                cardGroup = groupName
+                                                groupFilter = filter
                                                 groupsExpanded = false
                                             },
                                         )
@@ -229,7 +233,7 @@ public fun CardComposer(
                                 onExpandedChange = { cardsExpanded = it },
                             ) {
                                 OutlinedTextField(
-                                    value = cardList[cardIndex].let { if (cardGroup == "") it.fullName else it.name },
+                                    value = cardList[cardIndex].let { if (groupFilter == null) it.fullName else it.name },
                                     onValueChange = {},
                                     readOnly = true,
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = cardsExpanded) },
@@ -246,7 +250,7 @@ public fun CardComposer(
                                 ) {
                                     cardList.forEachIndexed { index, card ->
                                         DropdownMenuItem(
-                                            text = { Text(card.let { if (cardGroup == "") it.fullName else it.name }) },
+                                            text = { Text(card.let { if (groupFilter == null) it.fullName else it.name }) },
                                             onClick = {
                                                 cardIndex = index
                                                 cardsExpanded = false

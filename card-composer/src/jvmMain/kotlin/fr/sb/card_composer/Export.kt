@@ -136,7 +136,7 @@ internal fun Export(
                         }
                     }
                 }
-                val groups = remember(cards) { cards.groupByTo(LinkedHashMap()) { it.group ?: "" } }
+                val groups = remember(cards) { cards.groupBy { it.groupKey } }
                 val expandedGroups = remember { mutableStateSetOf(*groups.keys.toTypedArray()) }
                 LazyColumn(
                     state = lazyListState,
@@ -206,7 +206,7 @@ internal fun Export(
                                                 Icon(Icons.Filled.ExpandMore, null)
                                             }
                                         }
-                                        val groupSelected = selected.filter { it.group == groupName }
+                                        val groupSelected = selected.filter { it.groupKey == groupName }
                                         TriStateCheckbox(
                                             state = when {
                                                 groupSelected.isEmpty() -> ToggleableState.Off
@@ -222,7 +222,7 @@ internal fun Export(
                                             }
                                         )
                                         Text(
-                                            groupName,
+                                            groupName ?: UNGROUPED_LABEL,
                                             style = MaterialTheme.typography.titleMedium,
                                         )
                                     }

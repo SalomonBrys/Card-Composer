@@ -27,9 +27,11 @@ import fr.sb.card_composer.CardSize
 import fr.sb.card_composer.Pt
 import fr.sb.card_composer.PtOffset
 import fr.sb.card_composer.PtSize
+import fr.sb.card_composer.UNGROUPED_LABEL
 import fr.sb.card_composer.backFace
 import fr.sb.card_composer.frontFace
 import fr.sb.card_composer.fullName
+import fr.sb.card_composer.groupKey
 import fr.sb.card_composer.inch
 import fr.sb.card_composer.mm
 import fr.sb.card_composer.pt
@@ -216,7 +218,7 @@ internal object PdfExporter : Exporter {
 
     override fun export(cards: List<Card>): Flow<Exporter.Progress> =
         flow {
-            val groups = cards.groupByTo(LinkedHashMap()) { it.group ?: "" }
+            val groups = cards.groupBy { it.groupKey ?: UNGROUPED_LABEL }
 
             groups.forEach { (groupName, group) ->
                 require(group.map { it.size }.distinct().size == 1) { "All cards of group $groupName be of the same size" }
