@@ -1,0 +1,27 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Install the libraries needed to render cards
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libfontconfig1 libx11-6
+      - name: Build and test the library
+        run: ./gradlew card-composer:build
+      - name: Build the demo
+        working-directory: Demo-Deck
+        run: ./gradlew demo-deck-cards:build
