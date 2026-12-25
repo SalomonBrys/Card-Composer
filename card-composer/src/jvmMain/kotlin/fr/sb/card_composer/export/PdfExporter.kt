@@ -25,7 +25,6 @@ import fr.sb.card_composer.Card
 import fr.sb.card_composer.CardFace
 import fr.sb.card_composer.CardSize
 import fr.sb.card_composer.Pt
-import fr.sb.card_composer.PtOffset
 import fr.sb.card_composer.PtSize
 import fr.sb.card_composer.UNGROUPED_LABEL
 import fr.sb.card_composer.backFace
@@ -56,7 +55,6 @@ import java.io.FilenameFilter
 import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
-import kotlin.math.floor
 
 internal object PdfExporter : Exporter {
     override val name: String get() = "PDF"
@@ -77,6 +75,7 @@ internal object PdfExporter : Exporter {
     private var withBacks by mutableStateOf(true)
     private var forcePageOrientation by mutableStateOf(false)
     private var pixelPerInch by mutableStateOf("300")
+    private var printerMargin by mutableStateOf("2.5")
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -195,6 +194,16 @@ internal object PdfExporter : Exporter {
                 .width(128.dp)
         )
 
+        OutlinedTextField(
+            value = printerMargin,
+            onValueChange = { printerMargin = it },
+            label = { Text("Printer margin (mm)") },
+            isError = parsePrinterMargin(printerMargin) == null,
+            singleLine = true,
+            modifier = Modifier
+                .width(192.dp)
+        )
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -217,9 +226,8 @@ internal object PdfExporter : Exporter {
 
     }
 
-    override fun isConfigValid(): Boolean = parsePixelPerInch(pixelPerInch) != null
-
-    private val margin = 5.mm
+    override fun isConfigValid(): Boolean =
+        parsePixelPerInch(pixelPerInch) != null && parsePrinterMargin(printerMargin) != null
 
     private class Config(
         val pageSize: PtSize,
@@ -227,6 +235,7 @@ internal object PdfExporter : Exporter {
         val withBacks: Boolean,
         val forcePageOrientation: Boolean,
         val pixelPerInch: Int,
+        val printerMargin: Pt,
     )
 
     private fun currentConfig() = Config(
@@ -238,7 +247,11 @@ internal object PdfExporter : Exporter {
         withBacks = withBacks,
         forcePageOrientation = forcePageOrientation,
         pixelPerInch = requireNotNull(parsePixelPerInch(pixelPerInch)) { "Invalid resolution" },
+        printerMargin = requireNotNull(parsePrinterMargin(printerMargin)) { "Invalid printer margin" },
     )
+
+    private fun parsePrinterMargin(text: String): Pt? =
+        text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in 0f..50f }?.mm
 
     override fun export(cards: List<Card>, output: Path): Flow<Exporter.Progress> =
         export(cards, output, currentConfig())
@@ -273,34 +286,19 @@ internal object PdfExporter : Exporter {
     ): Flow<Int> =
         flow {
             val pageSize = config.pageSize
-            val pageSafeSize = PtSize(pageSize.width - margin * 2, pageSize.height - margin * 2)
             val originalCardSize = cards.first().size
             val originalCardOrientation = if (CardSize.isPortrait(originalCardSize)) Orientation.Portrait else Orientation.Landscape
             val rotate = config.forcePageOrientation && (config.orientation != originalCardOrientation)
             val cardSize =
                 if (rotate) PtSize(originalCardSize.height, originalCardSize.width)
                 else originalCardSize
-            val cardsPerRow = floor(pageSafeSize.width / cardSize.width).toInt()
-            require(cardsPerRow > 0) { "The width of the cards of group '$groupName' is too large to fit on the requested page width (${pageSafeSize.width.value} pt)" }
-            val rowsPerPage = floor(pageSafeSize.height / cardSize.height).toInt()
-            require(rowsPerPage > 0) { "The height of the cards of group '$groupName' is too large to fit on the requested page height (${pageSafeSize.height.value} pt)" }
-
-            val contentSize = PtSize(
-                width = cardSize.width * cardsPerRow,
-                height = cardSize.height * rowsPerPage,
-            )
-            val topLeft = PtOffset(
-                x = (pageSize.width - contentSize.width) / 2,
-                y = (pageSize.height - contentSize.height) / 2,
-            )
+            val grid = PdfGrid.compute(groupName, pageSize, cardSize, config.printerMargin)
             val pageFaceMaker = PageFaceMaker(
                 document = this@addGroupPages,
                 pageSize = pageSize,
-                topLeft = topLeft,
+                grid = grid,
                 cardSize = cardSize,
                 bleedSize = CardSize.bleed,
-                cardsPerRow = cardsPerRow,
-                rowsPerPage = rowsPerPage,
                 pixelPerInch = config.pixelPerInch,
             )
 
@@ -310,7 +308,7 @@ internal object PdfExporter : Exporter {
                         add(card)
                     }
                 }
-            }.chunked(cardsPerRow).chunked(rowsPerPage).forEach { rows ->
+            }.chunked(grid.cardsPerRow).chunked(grid.rowsPerPage).forEach { rows ->
                 pageFaceMaker.addFacesPage(
                     rows = rows.map { row -> row.map { "${it.fullName} - Front" to it.frontFace } },
                     invertX = false,
@@ -332,11 +330,9 @@ internal object PdfExporter : Exporter {
     private class PageFaceMaker(
         val document: PDDocument,
         val pageSize: PtSize,
-        val topLeft: PtOffset,
+        val grid: PdfGrid,
         val cardSize: PtSize,
         val bleedSize : Pt,
-        val cardsPerRow: Int,
-        val rowsPerPage: Int,
         val pixelPerInch: Int,
     ) {
         suspend fun addFacesPage(
@@ -383,15 +379,16 @@ internal object PdfExporter : Exporter {
                     }
                 }
 
+                val topLeft = grid.topLeft
                 PDPageContentStream(document, page).use { stream ->
                     pngRows.forEachIndexed { rowIndex, row ->
                         row.forEachIndexed { cardIndex, render ->
                             val image = PDImageXObject.createFromByteArray(document, render.png.await(), "${render.name}.png")
 
                             var x: Pt =
-                                if (invertX) topLeft.x + cardSize.width * (cardsPerRow - cardIndex - 1)
+                                if (invertX) topLeft.x + cardSize.width * (grid.cardsPerRow - cardIndex - 1)
                                 else topLeft.x + cardSize.width * cardIndex
-                            var y: Pt = topLeft.y + cardSize.height * (rowsPerPage - rowIndex - 1) // Y is inverted on PDFs
+                            var y: Pt = topLeft.y + cardSize.height * (grid.rowsPerPage - rowIndex - 1) // Y is inverted on PDFs
 
                             if (render.bleed.left) x -= bleedSize
                             if (render.bleed.bottom) y -= bleedSize // Y is inverted on PDFs
@@ -406,9 +403,9 @@ internal object PdfExporter : Exporter {
                     if (withMarks) {
                         stream.setLineWidth(0.5.mm.value)
                         stream.setStrokingColor(0.0f, 0.0f, 0.0f)
-                        val markLength = 5.mm
+                        val markLength = grid.markLength
 
-                        repeat(cardsPerRow + 1) {
+                        repeat(grid.cardsPerRow + 1) {
                             stream.moveTo((topLeft.x + cardSize.width * it).value, (page.cropBox.upperRightY.pt - topLeft.y + bleedSize).value)
                             stream.lineTo((topLeft.x + cardSize.width * it).value, (page.cropBox.upperRightY.pt - topLeft.y + bleedSize + markLength).value)
                             stream.stroke()
@@ -418,7 +415,7 @@ internal object PdfExporter : Exporter {
                             stream.stroke()
                         }
 
-                        repeat(rowsPerPage + 1) {
+                        repeat(grid.rowsPerPage + 1) {
                             stream.moveTo((topLeft.x - bleedSize).value, (topLeft.y + cardSize.height * it).value)
                             stream.lineTo((topLeft.x - bleedSize - markLength).value, (topLeft.y + cardSize.height * it).value)
                             stream.stroke()
