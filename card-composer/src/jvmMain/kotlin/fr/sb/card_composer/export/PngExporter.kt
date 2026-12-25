@@ -257,7 +257,7 @@ private fun renderCardFaceBitmapBlocking(
             val rotatedWidth = if (rotation == null) image.width else image.height
             val rotatedHeight = if (rotation == null) image.height else image.width
             // The bleed to keep is relative to the output, so it must be cropped after the rotation.
-            val outerBleeding = with(density) { CardSize.standardSafeMargin.toPx().roundToInt() }
+            val outerBleeding = with(density) { CardSize.bleed.toPx().roundToInt() }
             val outputInfo = ImageInfo(
                 colorInfo = image.imageInfo.colorInfo,
                 width = rotatedWidth - outerBleeding * bleed.horizontalCrops,

@@ -11,11 +11,20 @@ public interface CardSize {
     public val landscape: PtSize
 
     public companion object {
-        public val standardSafeMargin: Pt = 3.18.mm
+        /** The area printed around the card, beyond the cut line, on each side. */
+        public val bleed: Pt = 3.18.mm
 
-        public fun fullSize(size: PtSize): PtSize = PtSize(size.width + standardSafeMargin * 2, size.height + standardSafeMargin * 2)
+        /** The area inside the card, along the cut line, that may be cut because of printing imprecision. */
+        public val safeMargin: Pt = 3.18.mm
 
-        public val safePadding: Pt get() = standardSafeMargin * 2
+        @Deprecated("This is the bleed, not a safe margin.", ReplaceWith("bleed"))
+        public val standardSafeMargin: Pt get() = bleed
+
+        /** The size of a card with its bleed. */
+        public fun fullSize(size: PtSize): PtSize = PtSize(size.width + bleed * 2, size.height + bleed * 2)
+
+        /** The padding, from the edge of the bleed, that keeps content in the safe area. */
+        public val safePadding: Pt get() = bleed + safeMargin
 
         public fun isPortrait(size: PtSize): Boolean = size.width <= size.height
         public fun isLandscape(size: PtSize): Boolean = size.width > size.height

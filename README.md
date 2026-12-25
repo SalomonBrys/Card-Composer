@@ -179,9 +179,10 @@ Image(Path("path/to/illustration.svg"))
 
 When printing cards, you must account for "bleed" (extra area that will be cut) and "safe zones" (area where important content should stay).
 
-- **Safe Margin**: `CardSize.standardSafeMargin` is set to **3.18mm** (approx. 1/8 inch). This is the standard bleed/margin used by many professional printers.
-- **Full Size**: `CardSize.fullSize(size)` calculates the total dimensions including the safe margins on all sides.
-- **Safe Padding**: `CardSize.safePadding` (which is `standardSafeMargin * 2`) is a recommended padding to keep text and icons away from the cut line.
+- **Bleed**: `CardSize.bleed` is the area printed beyond the cut line. It is set to **3.18mm** (approx. 1/8 inch), which is the standard used by many professional printers.
+- **Safe Margin**: `CardSize.safeMargin` is the area inside the cut line that may be cut because of printing imprecision. It is also set to **3.18mm**.
+- **Full Size**: `CardSize.fullSize(size)` calculates the total dimensions of a card, including the bleed on all sides. This is the area that your card content fills.
+- **Safe Padding**: `CardSize.safePadding` (which is `bleed + safeMargin`) is the recommended padding, from the edge of the bleed, to keep text and icons away from the cut line.
 
 It is highly recommended to wrap your card content in a `Box` with safe padding:
 

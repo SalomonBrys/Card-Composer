@@ -104,7 +104,7 @@ internal fun CardPreview(
 
                     val bgColor = MaterialTheme.colorScheme.background
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val outerBleeding = with(density) { CardSize.standardSafeMargin.toPx() }
+                        val outerBleeding = with(density) { CardSize.bleed.toPx() }
                         val circlePath = Path().apply {
                             addRoundRect(
                                 RoundRect(

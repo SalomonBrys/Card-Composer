@@ -270,7 +270,7 @@ internal object PdfExporter : Exporter {
                 pageSize = pageSize,
                 topLeft = topLeft,
                 cardSize = cardSize,
-                bleedSize = CardSize.standardSafeMargin,
+                bleedSize = CardSize.bleed,
                 cardsPerRow = cardsPerRow,
                 rowsPerPage = rowsPerPage,
             )
