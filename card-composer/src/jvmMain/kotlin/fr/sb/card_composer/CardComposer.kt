@@ -327,7 +327,8 @@ public fun CardComposer(
                 title = "Export",
             ) {
                 Export(
-                    cards = cards
+                    cards = cards,
+                    window = window,
                 )
             }
         }

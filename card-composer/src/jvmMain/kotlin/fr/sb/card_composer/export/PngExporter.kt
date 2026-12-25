@@ -32,6 +32,7 @@ import fr.sb.card_composer.export.PngExporter.Bleed
 import fr.sb.card_composer.export.PngExporter.Rotation
 import fr.sb.card_composer.frontFace
 import fr.sb.card_composer.groupKey
+import java.awt.Dialog
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
 import kotlin.io.path.nameWithoutExtension
@@ -51,9 +52,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.ImageInfo
 import java.awt.FileDialog
-import java.awt.Frame
 import java.nio.file.Path
-import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
 import kotlin.math.roundToInt
@@ -101,13 +100,13 @@ internal object PngExporter : Exporter {
 
     override fun export(
         cards: List<Card>,
+        output: Path,
     ): Flow<Exporter.Progress> =
         channelFlow {
-            val directory = requestDirectoryBlocking() ?: return@channelFlow
             val exportedCards = cards.exported()
-            val faces = planPngFiles(exportedCards, directory)
+            val faces = planPngFiles(exportedCards, output)
             faces.map { (path, _) -> path.parent }.distinct().forEach { it.createDirectories() }
-            pngManifest(exportedCards)?.let { directory.resolve("Cards.csv").writeText(it) }
+            pngManifest(exportedCards)?.let { output.resolve("Cards.csv").writeText(it) }
             channel.send(Exporter.Progress(0, faces.count()))
 
             coroutineScope {
@@ -160,18 +159,18 @@ internal object PngExporter : Exporter {
         Clockwise, CounterClockwise
     }
 
-    private fun requestDirectoryBlocking(): Path? {
-        val p = System.getProperty("apple.awt.fileDialogForDirectories")
-        System.setProperty("apple.awt.fileDialogForDirectories", "true")
-        val dialog = FileDialog(null as Frame?, "Output Directory", FileDialog.LOAD)
-        dialog.isVisible = true
-        val file = dialog.files.singleOrNull() ?: return null
-        if (p != null) {
-            System.setProperty("apple.awt.fileDialogForDirectories", p)
-        } else {
-            System.clearProperty("apple.awt.fileDialogForDirectories")
+    override fun requestOutput(parent: Dialog): Path? {
+        val property = "apple.awt.fileDialogForDirectories"
+        val previousValue = System.getProperty(property)
+        System.setProperty(property, "true")
+        try {
+            val dialog = FileDialog(parent, "Output Directory", FileDialog.LOAD)
+            dialog.isVisible = true
+            return dialog.files.singleOrNull()?.absoluteFile?.toPath()
+        } finally {
+            if (previousValue != null) System.setProperty(property, previousValue)
+            else System.clearProperty(property)
         }
-        return Path(file.absolutePath)
     }
 
 }

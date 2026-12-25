@@ -35,6 +35,7 @@ import fr.sb.card_composer.groupKey
 import fr.sb.card_composer.inch
 import fr.sb.card_composer.mm
 import fr.sb.card_composer.pt
+import java.awt.Dialog
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -48,7 +49,6 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream
 import org.apache.pdfbox.pdmodel.common.PDRectangle
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.awt.FileDialog
-import java.awt.Frame
 import java.io.FilenameFilter
 import java.nio.file.Path
 import kotlin.io.path.Path
@@ -216,15 +216,13 @@ internal object PdfExporter : Exporter {
 
     private val margin = 5.mm
 
-    override fun export(cards: List<Card>): Flow<Exporter.Progress> =
+    override fun export(cards: List<Card>, output: Path): Flow<Exporter.Progress> =
         flow {
             val groups = cards.exported().groupBy { it.groupKey ?: UNGROUPED_LABEL }
 
             groups.forEach { (groupName, group) ->
                 require(group.map { it.size }.distinct().size == 1) { "All cards of group $groupName be of the same size" }
             }
-
-            val outputPath = requestPDFBlocking() ?: return@flow
 
             var count = 0
             PDDocument().use { doc ->
@@ -234,7 +232,7 @@ internal object PdfExporter : Exporter {
                         emit(Exporter.Progress(count, cards.size))
                     }
                 }
-                doc.save(outputPath.absolutePathString())
+                doc.save(output.absolutePathString())
             }
         }.flowOn(Dispatchers.IO)
 
@@ -408,8 +406,8 @@ internal object PdfExporter : Exporter {
         }
     }
 
-    private fun requestPDFBlocking(): Path? {
-        val dialog = FileDialog(null as Frame?, "Output Directory", FileDialog.SAVE)
+    override fun requestOutput(parent: Dialog): Path? {
+        val dialog = FileDialog(parent, "Output Directory", FileDialog.SAVE)
         dialog.filenameFilter = FilenameFilter { _, name -> name.endsWith(".pdf") }
         dialog.file = "cards.pdf"
         dialog.isVisible = true

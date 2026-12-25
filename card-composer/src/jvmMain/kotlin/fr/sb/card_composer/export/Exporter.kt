@@ -3,6 +3,8 @@ package fr.sb.card_composer.export
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import fr.sb.card_composer.Card
+import java.awt.Dialog
+import java.nio.file.Path
 import kotlinx.coroutines.flow.Flow
 
 internal sealed interface Exporter {
@@ -12,7 +14,14 @@ internal sealed interface Exporter {
     fun ColumnScope.Config()
     fun isConfigValid(): Boolean
 
-    fun export(cards: List<Card>): Flow<Progress>
+    /**
+     * Asks the user where to export, and returns null if they cancel.
+     *
+     * Must be called on the UI thread, which it blocks until the user answers.
+     */
+    fun requestOutput(parent: Dialog): Path?
+
+    fun export(cards: List<Card>, output: Path): Flow<Progress>
 
     data class Progress(
         val current: Int,

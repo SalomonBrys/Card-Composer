@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import fr.sb.card_composer.export.Exporter
 import fr.sb.card_composer.export.PdfExporter
 import fr.sb.card_composer.export.PngExporter
+import java.awt.Dialog
 import kotlinx.coroutines.launch
 
 
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun Export(
     cards: List<Card>,
+    window: Dialog,
 ) {
     val selected = remember { mutableStateSetOf(*cards.map { it.key }.toTypedArray()) }
     // Cards may change while the dialog is opened: they are selected by key, and removed ones are ignored.
@@ -124,10 +126,11 @@ internal fun Export(
 
                         val scope = rememberCoroutineScope()
                         Button(
-                            onClick = {
+                            onClick = onExport@{
+                                val output = exporter.requestOutput(window) ?: return@onExport
                                 scope.launch {
                                     progress = Exporter.Progress.Initial
-                                    exporter.export(selectedCards)
+                                    exporter.export(selectedCards, output)
                                         .collect { progress = it }
                                     progress = null
                                 }
