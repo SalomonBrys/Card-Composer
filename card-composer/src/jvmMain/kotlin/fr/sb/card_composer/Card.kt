@@ -8,7 +8,7 @@ import androidx.compose.runtime.compositionLocalOf
 
 public interface CardSize {
     public val portrait: PtSize
-    public val landscape: PtSize
+    public val landscape: PtSize get() = portrait.flipped
 
     public companion object {
         /** The area printed around the card, beyond the cut line, on each side. */
@@ -32,47 +32,38 @@ public interface CardSize {
 
     public object Bridge : CardSize {
         override val portrait: PtSize = PtSize(57.mm, 89.mm)
-        override val landscape: PtSize = PtSize(89.mm, 57.mm)
     }
 
     public object Domino : CardSize {
         override val portrait: PtSize = PtSize(44.mm, 89.mm)
-        override val landscape: PtSize = PtSize(89.mm, 44.mm)
     }
 
     public object MiniEuropean : CardSize {
         override val portrait: PtSize = PtSize(44.mm, 67.mm)
-        override val landscape: PtSize = PtSize(67.mm, 44.mm)
     }
 
     public object MiniUS : CardSize {
         override val portrait: PtSize = PtSize(41.mm, 63.mm)
-        override val landscape: PtSize = PtSize(63.mm, 41.mm)
     }
 
     public object Poker : CardSize {
         override val portrait: PtSize = PtSize(63.mm, 88.mm)
-        override val landscape: PtSize = PtSize(88.mm, 63.mm)
     }
 
     public object Trump : CardSize {
         override val portrait: PtSize = PtSize(62.mm, 100.mm)
-        override val landscape: PtSize = PtSize(100.mm, 62.mm)
     }
 
     public object Square : CardSize {
         override val portrait: PtSize = PtSize(70.mm, 70.mm)
-        override val landscape: PtSize = PtSize(70.mm, 70.mm)
     }
 
     public object SquareSmall : CardSize {
         override val portrait: PtSize = PtSize(50.8.mm, 50.8.mm)
-        override val landscape: PtSize = PtSize(50.8.mm, 50.8.mm)
     }
 
     public object Tarot : CardSize {
         override val portrait: PtSize = PtSize(70.mm, 121.mm)
-        override val landscape: PtSize = PtSize(121.mm, 70.mm)
     }
 }
 
@@ -116,7 +107,9 @@ internal val Card.groupKey: String? get() = group?.ifEmpty { null }
 internal const val UNGROUPED_LABEL = "Ungrouped"
 
 /** Identifies a card in a deck. */
-internal val Card.key: Pair<String?, String> get() = groupKey to name
+internal data class CardKey(val group: String?, val name: String)
+
+internal val Card.key: CardKey get() = CardKey(groupKey, name)
 
 internal val Card.fullName get() = groupKey?.let { "$it - $name" } ?: name
 

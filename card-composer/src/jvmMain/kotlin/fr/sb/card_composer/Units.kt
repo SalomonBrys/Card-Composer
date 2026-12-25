@@ -19,6 +19,9 @@ public typealias PtSize = DpSize
 
 public inline fun PtSize(width: Pt, height: Pt): PtSize = DpSize(width, height)
 
+/** The same size, in the other orientation. */
+internal val PtSize.flipped: PtSize get() = PtSize(height, width)
+
 public typealias PtOffset = DpOffset
 
 public inline fun PtOffset(x: Pt, y: Pt): PtOffset = DpOffset(x, y)
