@@ -190,6 +190,11 @@ internal object PngExporter : Exporter {
 
 }
 
+/**
+ * Renders a card face as a PNG image.
+ *
+ * @param bleed The sides on which the bleed is kept, relative to the image *after* its [rotation].
+ */
 internal suspend fun renderCardFaceBitmap(
     face: CardFace,
     bleed: Bleed,
@@ -239,19 +244,8 @@ private fun renderCardFaceBitmapBlocking(
         scene.render()
         val image = scene.render(0)
         val bitmap = Bitmap().also { bitmap ->
-            val outerBleeding = with(density) { CardSize.standardSafeMargin.toPx().roundToInt() }
-            bitmap.allocPixels(
-                ImageInfo(
-                    colorInfo = image.imageInfo.colorInfo,
-                    width = image.imageInfo.width - outerBleeding * bleed.horizontalCrops,
-                    height = image.imageInfo.height - outerBleeding * bleed.verticalCrops,
-                )
-            )
-            image.readPixels(
-                dst = bitmap,
-                srcX = if (bleed.left) 0 else outerBleeding,
-                srcY = if (bleed.top) 0 else outerBleeding,
-            )
+            bitmap.allocPixels(image.imageInfo)
+            image.readPixels(dst = bitmap)
         }
 
         val rotatedBitmap = if (rotation != null) {
@@ -268,7 +262,20 @@ private fun renderCardFaceBitmapBlocking(
             rotatedBitmap
         } else bitmap
 
-        val data = Image.makeFromBitmap(rotatedBitmap).use { image ->
+        // The bleed to keep is relative to the output, so it must be cropped after the rotation.
+        val outerBleeding = with(density) { CardSize.standardSafeMargin.toPx().roundToInt() }
+        val croppedBitmap = Bitmap()
+        rotatedBitmap.extractSubset(
+            dst = croppedBitmap,
+            subset = IRect.makeLTRB(
+                l = if (bleed.left) 0 else outerBleeding,
+                t = if (bleed.top) 0 else outerBleeding,
+                r = rotatedBitmap.width - if (bleed.right) 0 else outerBleeding,
+                b = rotatedBitmap.height - if (bleed.bottom) 0 else outerBleeding,
+            )
+        )
+
+        val data = Image.makeFromBitmap(croppedBitmap).use { image ->
             image.encodeToData(EncodedImageFormat.PNG)!!
         }
         return data.bytes

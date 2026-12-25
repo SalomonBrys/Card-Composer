@@ -1,10 +1,18 @@
 package fr.sb.card_composer.export
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import fr.sb.card_composer.CardFace
 import fr.sb.card_composer.CardSize
 import fr.sb.card_composer.CardTheme
+import fr.sb.card_composer.mm
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
@@ -30,5 +38,32 @@ class RenderTest {
         assertEquals(819 to 1114, full.width to full.height)
         val cropped = renderImage(pokerFace {}, bleed = PngExporter.Bleed.None)
         assertEquals(743 to 1038, cropped.width to cropped.height)
+    }
+
+    // Red bleed, blue card, with a green square in the top left corner of the card.
+    private val markedFace = pokerFace {
+        Box(Modifier.fillMaxSize().background(Color.Red).padding(3.18.mm).background(Color.Blue)) {
+            Box(Modifier.size(10.mm).background(Color.Green))
+        }
+    }
+
+    private fun BufferedImage.at(x: Int, y: Int) = getRGB(x, y) and 0xFFFFFF
+
+    @Test
+    fun bleedIsRelativeToTheRotatedImage() {
+        val image = renderImage(markedFace, PngExporter.Bleed(top = true), PngExporter.Rotation.Clockwise)
+        assertEquals(1038 to 781, image.width to image.height)
+        assertEquals(0xFF0000, image.at(image.width / 2, 5))
+        assertEquals(0x0000FF, image.at(5, image.height / 2))
+        assertEquals(0x0000FF, image.at(image.width - 5, image.height / 2))
+        assertEquals(0x0000FF, image.at(image.width / 2, image.height - 5))
+    }
+
+    @Test
+    fun rotationTurnsTheCardInTheRequestedDirection() {
+        val clockwise = renderImage(markedFace, PngExporter.Bleed.None, PngExporter.Rotation.Clockwise)
+        assertEquals(0x00FF00, clockwise.at(clockwise.width - 10, 10))
+        val counterClockwise = renderImage(markedFace, PngExporter.Bleed.None, PngExporter.Rotation.CounterClockwise)
+        assertEquals(0x00FF00, counterClockwise.at(10, counterClockwise.height - 10))
     }
 }
