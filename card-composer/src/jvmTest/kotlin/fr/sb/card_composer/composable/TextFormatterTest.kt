@@ -74,4 +74,11 @@ class TextFormatterTest {
         assertEquals("abc", text.text)
         assertEquals(setOf(1 to 2, 2 to 3), text.spanStyles.map { it.start to it.end }.toSet())
     }
+
+    @Test
+    fun warningsMentionTheFaultyText() {
+        val warnings = ArrayList<String>()
+        TextFormatter { onWarning { warnings.add(it) } }.formatted("a <nope>b")
+        assertEquals(listOf("Unknown style id 'nope' in \"a <nope>b\""), warnings)
+    }
 }

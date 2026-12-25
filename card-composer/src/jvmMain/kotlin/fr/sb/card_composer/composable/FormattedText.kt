@@ -56,16 +56,24 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
         private val styles: MutableMap<String, SpanStyleProvider>,
         private val customBuilds: MutableMap<String, CustomBuild>,
     ) {
+        internal var warningHandler: (String) -> Unit = { System.err.println("TextFormatter: $it") }
+
         public fun style(id: String, styleProvider: SpanStyleProvider) {
             styles[id] = styleProvider
         }
         public fun customBuild(id: String, build: CustomBuild) {
             customBuilds[id] = build
         }
+
+        /** Replaces what is done with warnings about malformed texts, which are printed to the error output by default. */
+        public fun onWarning(handler: (message: String) -> Unit) {
+            warningHandler = handler
+        }
     }
 
     private val styles: Map<String, SpanStyleProvider>
     private val customBuilds: Map<String, CustomBuild>
+    private val warningHandler: (String) -> Unit
 
     init {
         val styles = HashMap<String, SpanStyleProvider>()
@@ -77,10 +85,7 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
         builder.build()
         this.styles = styles
         this.customBuilds = customBuilds
-    }
-
-    private fun warning(message: String) {
-        IllegalStateException(message).printStackTrace()
+        this.warningHandler = builder.warningHandler
     }
 
     private sealed interface Token {
@@ -93,7 +98,7 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
     }
 
     @Suppress("ReplaceRangeStartEndInclusiveWithFirstLast")
-    private fun tokenize(text: String) : List<Token> = buildList {
+    private fun tokenize(text: String, warning: (String) -> Unit): List<Token> = buildList {
         var position = 0
         ftToken.findAll(text).forEach { match ->
             if (match.range.start != position) {
@@ -132,7 +137,9 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
     }
 
     public fun append(builder: AnnotatedString.Builder, text: String) {
-        val tokens = tokenize(text)
+        fun warning(message: String) = warningHandler("$message in \"$text\"")
+
+        val tokens = tokenize(text, ::warning)
         // Styles are pushed when their tag is opened, so that an inner style overrides the styles around it.
         // A null index means that the style is unknown: it is tracked only to match its end tag.
         class Started(val token: Token.Start, val index: Int?)
