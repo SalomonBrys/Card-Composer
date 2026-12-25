@@ -7,7 +7,7 @@ This is a demo card deck generated using **Card Composer**. It serves as an exam
 This deck contains a total of 58 cards:
 - **52 Poker cards**: The standard set of four suits (Hearts, Diamonds, Clubs, Spades) from Ace to King.
 - **2 Jokers**.
-- **4 Additional Tichu cards**: The Mahjong, the Dog, the Phoenix, and the Dragon.
+- **4 Additional Tichu cards**: The Mahjong (named "One" in the app), the Dog, the Phoenix, and the Dragon.
 
 ### About Tichu
 If you are into card games and do not know **Tichu**, you're in for a treat! It is an incredible partnership climbing game that offers deep strategy and endless fun. You can learn more about it on its [Board Game Geek page](https://boardgamegeek.com/boardgame/215/tichu). Seriously, give it a try!
@@ -38,6 +38,6 @@ To generate your own printable PDF or PNG files of this deck, follow these steps
    ```
 
 3. **Export the cards**:
-   - Once the app is running, click on the **export button** (located in the top right corner).
+   - Once the app is running, click on the **export button** (the last one of the toolbar).
    - Configure your export settings (paper format, cards, etc.) to your liking.
    - Enjoy your new printable deck!

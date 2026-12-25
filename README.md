@@ -60,7 +60,7 @@ A complete demo project is available in the [`Demo-Deck`](Demo-Deck) directory. 
 
 When designing cards for print, standard `dp` or `sp` units can be confusing. Card Composer uses a system where **1 dp = 1 sp = 1 pt** (PostScript point, 1/72 inch).
 
-To make it easier to work with physical dimensions, several extension properties are provided in `fr.sb.card_composer.Units`:
+To make it easier to work with physical dimensions, several extension properties are provided in the `fr.sb.card_composer` package:
 
 - `.mm`: Converts millimeters to points.
 - `.inch`: Converts inches to points.
@@ -74,7 +74,7 @@ val margin = 0.25.inch
 
 ## Creating and Organizing Cards
 
-Cards are defined using the `Card` data class. Each card has a name, a size, a theme, a back, and an optional group.
+Cards are defined using the `Card` data class. Each card has a name, a size, a theme, a back, an optional group, and a [number of copies](#number-of-copies).
 
 ```kotlin
 val myCard = Card(
@@ -144,9 +144,11 @@ The `FormattedText` utility allows you to use a simple tag-based syntax for rich
 
 ### Syntax
 - **Styles**: `<b>Bold</b>`, `<i>Italics</i>`, `<s>Strikethrough</s>`.
-- **Custom Styles**: `<myStyle>Custom</myStyle>` (requires configuration in `TextFormatter`).
+- **Custom Styles**: `<myStyle>Custom</myStyle>`, or `<myStyle:argument>Custom</myStyle>` to pass an argument (requires configuration in `TextFormatter`).
 - **Unicode**: `<#2665>` (Inserts ♥).
-- **Inline Content**: `<!icon_id>` (Inserts a Composable placeholder).
+- **Inline Content**: `<!icon_id>` (Inserts a Composable placeholder, which must be provided in the `inlineContent` parameter of `Text`).
+- **Custom Builds**: `<@id>` or `<@id:argument>` (Runs a function that appends to the text, configured in `TextFormatter`).
+- **Multiple Commands**: `<b,i>` is the same as `<b><i>`.
 - **Closing tags**: `<//>` closes the last opened tag, `</*>` closes all tags.
 - **Escaping**: `\<` inserts a literal `<` (written `"\\<"` in a Kotlin string).
 
@@ -154,6 +156,26 @@ The `FormattedText` utility allows you to use a simple tag-based syntax for rich
 ```kotlin
 val formatter = TextFormatter()
 Text(formatter.formatted("This is <b>bold</b> and this is <#2665>."))
+```
+
+Styles, custom builds and inline contents are configured as follows:
+
+```kotlin
+val formatter = TextFormatter {
+    style("color") { argument ->
+        SpanStyle(color = if (argument == "red") Color.Red else Color.Blue)
+    }
+    customBuild("cost") { argument -> append("$argument gold") }
+}
+
+Text(
+    text = formatter.formatted("<color:red>Pay</color> <@cost:3> <!coin>"),
+    inlineContent = mapOf(
+        "coin" to InlineTextContent(Placeholder(10.sp, 10.sp, PlaceholderVerticalAlign.Center)) {
+            Image(Path("coin.png"))
+        }
+    ),
+)
 ```
 
 ## Images
