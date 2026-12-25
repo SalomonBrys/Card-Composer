@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.onClick
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Expand
@@ -47,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.state.ToggleableState
@@ -55,8 +58,11 @@ import fr.sb.card_composer.export.Exporter
 import fr.sb.card_composer.export.PdfExporter
 import fr.sb.card_composer.export.PngExporter
 import java.awt.Dialog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+
+private class ExportResult(val message: String, val isError: Boolean)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -70,6 +76,7 @@ internal fun Export(
 
     Surface(Modifier.fillMaxSize()) {
         var progress: Exporter.Progress? by remember { mutableStateOf(null) }
+        var result: ExportResult? by remember { mutableStateOf(null) }
         Box {
             val lazyListState = rememberLazyListState()
             Row(
@@ -128,16 +135,33 @@ internal fun Export(
                         Button(
                             onClick = onExport@{
                                 val output = exporter.requestOutput(window) ?: return@onExport
+                                progress = Exporter.Progress.Initial
+                                result = null
                                 scope.launch {
-                                    progress = Exporter.Progress.Initial
-                                    exporter.export(selectedCards, output)
-                                        .collect { progress = it }
-                                    progress = null
+                                    result = try {
+                                        exporter.export(selectedCards, output).collect { progress = it }
+                                        ExportResult("Exported to $output", isError = false)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        e.printStackTrace()
+                                        ExportResult("Export failed: ${e.message ?: e}", isError = true)
+                                    } finally {
+                                        progress = null
+                                    }
                                 }
                             },
-                            enabled = selectedCards.isNotEmpty() && exporter.isConfigValid(),
+                            enabled = progress == null && selectedCards.isNotEmpty() && exporter.isConfigValid(),
                         ) {
                             Text("Export")
+                        }
+                        result?.let {
+                            Text(
+                                text = it.message,
+                                color = if (it.isError) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                            )
                         }
                     }
                 }
