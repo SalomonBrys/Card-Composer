@@ -66,4 +66,13 @@ class RenderTest {
         val counterClockwise = renderImage(markedFace, PngExporter.Bleed.None, PngExporter.Rotation.CounterClockwise)
         assertEquals(0x00FF00, counterClockwise.at(10, counterClockwise.height - 10))
     }
+
+    @Test
+    fun rotationKeepsEveryPixel() {
+        val image = renderImage(markedFace, pixelPerInch = 72)
+        val rotated = renderImage(markedFace, rotation = PngExporter.Rotation.Clockwise, pixelPerInch = 72)
+        for (y in 0 until image.height) for (x in 0 until image.width) {
+            assertEquals(image.at(x, y), rotated.at(image.height - 1 - y, x))
+        }
+    }
 }

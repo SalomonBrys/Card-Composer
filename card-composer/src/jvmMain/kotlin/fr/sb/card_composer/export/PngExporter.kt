@@ -42,10 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.IRect
-import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import java.awt.FileDialog
 import java.awt.Frame
@@ -55,6 +52,7 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import org.jetbrains.skia.Surface
 
 internal object PngExporter : Exporter {
 
@@ -241,43 +239,33 @@ private fun renderCardFaceBitmapBlocking(
         }
     }.use { scene ->
         // https://youtrack.jetbrains.com/issue/CMP-6227
-        scene.render()
-        val image = scene.render(0)
-        val bitmap = Bitmap().also { bitmap ->
-            bitmap.allocPixels(image.imageInfo)
-            image.readPixels(dst = bitmap)
-        }
-
-        val rotatedBitmap = if (rotation != null) {
-            val rotatedBitmap = Bitmap()
-            rotatedBitmap.allocPixels(ImageInfo(width = bitmap.height, height = bitmap.width, colorInfo = bitmap.colorInfo))
-            for (y in 0 until bitmap.height) {
-                for (x in 0 until bitmap.width) {
-                    when (rotation) {
-                        Rotation.Clockwise -> rotatedBitmap.erase(bitmap.getColor(x, y), IRect.makeXYWH(bitmap.height - 1 - y, x, 1, 1))
-                        Rotation.CounterClockwise -> rotatedBitmap.erase(bitmap.getColor(x, y), IRect.makeXYWH(y, bitmap.width - 1 - x, 1, 1))
-                    }
+        scene.render().close()
+        return scene.render(0).use { image ->
+            val rotatedWidth = if (rotation == null) image.width else image.height
+            val rotatedHeight = if (rotation == null) image.height else image.width
+            // The bleed to keep is relative to the output, so it must be cropped after the rotation.
+            val outerBleeding = with(density) { CardSize.standardSafeMargin.toPx().roundToInt() }
+            val outputInfo = ImageInfo(
+                colorInfo = image.imageInfo.colorInfo,
+                width = rotatedWidth - outerBleeding * bleed.horizontalCrops,
+                height = rotatedHeight - outerBleeding * bleed.verticalCrops,
+            )
+            Surface.makeRaster(outputInfo).use { surface ->
+                val canvas = surface.canvas
+                canvas.translate(
+                    dx = if (bleed.left) 0f else -outerBleeding.toFloat(),
+                    dy = if (bleed.top) 0f else -outerBleeding.toFloat(),
+                )
+                when (rotation) {
+                    null -> {}
+                    Rotation.Clockwise -> canvas.translate(rotatedWidth.toFloat(), 0f).rotate(90f)
+                    Rotation.CounterClockwise -> canvas.translate(0f, rotatedHeight.toFloat()).rotate(-90f)
+                }
+                canvas.drawImage(image, 0f, 0f)
+                surface.makeImageSnapshot().use { output ->
+                    output.encodeToData(EncodedImageFormat.PNG)!!.use { it.bytes }
                 }
             }
-            rotatedBitmap
-        } else bitmap
-
-        // The bleed to keep is relative to the output, so it must be cropped after the rotation.
-        val outerBleeding = with(density) { CardSize.standardSafeMargin.toPx().roundToInt() }
-        val croppedBitmap = Bitmap()
-        rotatedBitmap.extractSubset(
-            dst = croppedBitmap,
-            subset = IRect.makeLTRB(
-                l = if (bleed.left) 0 else outerBleeding,
-                t = if (bleed.top) 0 else outerBleeding,
-                r = rotatedBitmap.width - if (bleed.right) 0 else outerBleeding,
-                b = rotatedBitmap.height - if (bleed.bottom) 0 else outerBleeding,
-            )
-        )
-
-        val data = Image.makeFromBitmap(croppedBitmap).use { image ->
-            image.encodeToData(EncodedImageFormat.PNG)!!
         }
-        return data.bytes
     }
 }
