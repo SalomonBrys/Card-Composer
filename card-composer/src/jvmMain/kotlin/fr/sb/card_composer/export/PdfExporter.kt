@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import fr.sb.card_composer.Card
 import fr.sb.card_composer.CardFace
 import fr.sb.card_composer.CardSize
+import fr.sb.card_composer.CardTheme
 import fr.sb.card_composer.Pt
 import fr.sb.card_composer.PtSize
 import fr.sb.card_composer.UNGROUPED_LABEL
@@ -268,8 +269,9 @@ internal object PdfExporter : Exporter {
 
             var exportedCopies = 0
             PDDocument().use { doc ->
+                val images = HashMap<ImageKey, PDImageXObject>()
                 groups.forEach { (groupName, group) ->
-                    doc.addGroupPages(groupName, group, config).collect { pageCopies ->
+                    doc.addGroupPages(groupName, group, config, images).collect { pageCopies ->
                         exportedCopies += pageCopies
                         emit(Exporter.Progress(exportedCopies, totalCopies))
                     }
@@ -283,6 +285,7 @@ internal object PdfExporter : Exporter {
         groupName: String,
         cards: List<Card>,
         config: Config,
+        images: MutableMap<ImageKey, PDImageXObject>,
     ): Flow<Int> =
         flow {
             val pageSize = config.pageSize
@@ -300,6 +303,7 @@ internal object PdfExporter : Exporter {
                 cardSize = cardSize,
                 bleedSize = CardSize.bleed,
                 pixelPerInch = config.pixelPerInch,
+                images = images,
             )
 
             buildList {
@@ -310,14 +314,14 @@ internal object PdfExporter : Exporter {
                 }
             }.chunked(grid.cardsPerRow).chunked(grid.rowsPerPage).forEach { rows ->
                 pageFaceMaker.addFacesPage(
-                    rows = rows.map { row -> row.map { "${it.fullName} - Front" to it.frontFace } },
+                    rows = rows.map { row -> row.map { SourcedFace("${it.fullName} - Front", it, it.frontFace) } },
                     invertX = false,
                     withMarks = true,
                     rotation = if (rotate) PngExporter.Rotation.Clockwise else null
                 )
                 if (config.withBacks) {
                     pageFaceMaker.addFacesPage(
-                        rows = rows.map { row -> row.map { "${it.fullName} - Back" to it.backFace } },
+                        rows = rows.map { row -> row.map { SourcedFace("${it.fullName} - Back", it.back.id ?: it.back, it.backFace) } },
                         invertX = true,
                         withMarks = false,
                         rotation = if (rotate) PngExporter.Rotation.CounterClockwise else null
@@ -327,6 +331,21 @@ internal object PdfExporter : Exporter {
             }
         }
 
+    /** @property source Two faces with equal sources, sizes and themes have the same content. */
+    private class SourcedFace(
+        val name: String,
+        val source: Any,
+        val face: CardFace,
+    )
+
+    private data class ImageKey(
+        val source: Any,
+        val size: PtSize,
+        val theme: CardTheme,
+        val bleed: PngExporter.Bleed,
+        val rotation: PngExporter.Rotation?,
+    )
+
     private class PageFaceMaker(
         val document: PDDocument,
         val pageSize: PtSize,
@@ -334,9 +353,11 @@ internal object PdfExporter : Exporter {
         val cardSize: PtSize,
         val bleedSize : Pt,
         val pixelPerInch: Int,
+        // Shared by all pages, so that the copies of an image are rendered and stored only once.
+        val images: MutableMap<ImageKey, PDImageXObject>,
     ) {
         suspend fun addFacesPage(
-            rows: List<List<Pair<String, CardFace>>>,
+            rows: List<List<SourcedFace>>,
             invertX: Boolean,
             rotation: PngExporter.Rotation?,
             withMarks: Boolean,
@@ -345,13 +366,14 @@ internal object PdfExporter : Exporter {
                 val page = PDPage(PDRectangle(pageSize.width.value, pageSize.height.value))
 
                 class Render(
-                    val name: String,
-                    val png: Deferred<ByteArray>,
+                    val key: ImageKey,
                     val bleed: PngExporter.Bleed,
                 )
 
-                val pngRows = rows.mapIndexed { rowIndex, row ->
-                    row.mapIndexed { cardIndex, (name, face) ->
+                val pngs = LinkedHashMap<ImageKey, Pair<String, Deferred<ByteArray>>>()
+
+                val renderRows = rows.mapIndexed { rowIndex, row ->
+                    row.mapIndexed { cardIndex, sourced ->
                         val bleed = PngExporter.Bleed(
                             top = rowIndex == 0,
                             bottom = (
@@ -363,27 +385,33 @@ internal object PdfExporter : Exporter {
                             left = if (invertX) cardIndex == row.lastIndex else cardIndex == 0,
                             right = if (invertX) cardIndex == 0 else cardIndex == row.lastIndex,
                         )
-                        Render(
-                            name = name,
-                            png = async(Dispatchers.Default) {
+                        val face = sourced.face
+                        val key = ImageKey(sourced.source, face.size, face.theme, bleed, rotation)
+                        if (key !in images && key !in pngs) {
+                            pngs[key] = sourced.name to async(Dispatchers.Default) {
                                 renderCardFaceBitmap(
-                                    name = name,
+                                    name = sourced.name,
                                     face = face,
                                     bleed = bleed,
                                     rotation = rotation,
                                     pixelPerInch = pixelPerInch,
                                 )
-                            },
-                            bleed = bleed,
-                        )
+                            }
+                        }
+                        Render(key, bleed)
                     }
+                }
+
+                pngs.forEach { (key, value) ->
+                    val (name, png) = value
+                    images[key] = PDImageXObject.createFromByteArray(document, png.await(), "$name.png")
                 }
 
                 val topLeft = grid.topLeft
                 PDPageContentStream(document, page).use { stream ->
-                    pngRows.forEachIndexed { rowIndex, row ->
+                    renderRows.forEachIndexed { rowIndex, row ->
                         row.forEachIndexed { cardIndex, render ->
-                            val image = PDImageXObject.createFromByteArray(document, render.png.await(), "${render.name}.png")
+                            val image = images.getValue(render.key)
 
                             var x: Pt =
                                 if (invertX) topLeft.x + cardSize.width * (grid.cardsPerRow - cardIndex - 1)

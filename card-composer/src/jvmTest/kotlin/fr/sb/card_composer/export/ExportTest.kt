@@ -65,4 +65,16 @@ class ExportTest {
             assertEquals(listOf(9, 10, 12).map { Exporter.Progress(it, 12) }, progress)
         }
     }
+
+    @Test
+    fun pdfStoresTheImagesOfCopiesOnce() {
+        exportPdf(listOf(testCard("a", count = 36))) { document, _ ->
+            assertEquals(8, document.numberOfPages)
+            val images = document.pages.flatMap { page ->
+                page.resources.xObjectNames.map { page.resources.getXObject(it).cosObject }
+            }
+            // One image per position in the 3x3 grid, since the bleed differs, for each side.
+            assertEquals(18, images.distinctBy { System.identityHashCode(it) }.size)
+        }
+    }
 }
