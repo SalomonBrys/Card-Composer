@@ -17,6 +17,13 @@ jobs:
           distribution: 'temurin'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3.1.0
+      - name: Check that the version matches the release tag
+        run: |
+          version="$(./gradlew -q card-composer:printVersion)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version"
+            exit 1
+          fi
       - name: Publish package
         run: ./gradlew card-composer:publishAllPublicationsToGitHubPackagesRepository
         env:

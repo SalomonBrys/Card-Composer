@@ -61,3 +61,9 @@ publishing {
     }
 
 }
+
+// Used by the release workflow
+tasks.register("printVersion") {
+    val version = project.version.toString()
+    doLast { println(version) }
+}
