@@ -96,4 +96,12 @@ class TextFormatterTest {
         assertEquals("x", text.text)
         assertEquals(Color.Red, text.colorOf('x'))
     }
+
+    @Test
+    fun invalidUnicodeCodesAreReported() {
+        val warnings = ArrayList<String>()
+        val formatter = TextFormatter { onWarning { warnings.add(it) } }
+        assertEquals("ab", formatter.formatted("a<#110000><#D800><#xyz>b").text)
+        assertEquals(3, warnings.size)
+    }
 }

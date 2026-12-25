@@ -7,7 +7,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import java.nio.ByteBuffer
 
 
 private val ftToken = Regex("""\\<|<(?<type>[/!#@])?(?<commands>[a-zA-Z0-9_|,/!#@:*+-]+)>""")
@@ -92,20 +91,24 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
     private sealed interface Token {
         data class Start(val id: String, val argument: String?) : Token
         data class End(val id: String) : Token
+        data object EndLast : Token
+        data object EndAll : Token
         data class InlineContent(val id: String) : Token
         data class Text(val text: String) : Token
         data class Custom(val id: String, val argument: String?) : Token
         data class Unicode(val code: Int) : Token
     }
 
-    @Suppress("ReplaceRangeStartEndInclusiveWithFirstLast")
+    // Surrogates are only halves of a character
+    private fun Int.isUnicodeCharacter() = Character.isValidCodePoint(this) && this !in 0xD800..0xDFFF
+
     private fun tokenize(text: String, warning: (String) -> Unit): List<Token> = buildList {
         var position = 0
         ftToken.findAll(text).forEach { match ->
-            if (match.range.start != position) {
-                add(Token.Text(text.substring(position, match.range.start)))
+            if (match.range.first != position) {
+                add(Token.Text(text.substring(position, match.range.first)))
             }
-            position = match.range.endInclusive + 1
+            position = match.range.last + 1
             if (match.value == "\\<") {
                 add(Token.Text("<"))
                 return@forEach
@@ -115,24 +118,36 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
                 val split = command.split(':', limit = 2)
                 val id = split[0]
                 val argument = split.getOrNull(1)
+
+                fun ignoreArgument(tag: String) {
+                    if (argument != null) warning("Argument '$argument' is ignored on $tag tag '$id'")
+                }
+
                 when (match.groups["type"]?.value) {
-                    null -> add(Token.Start(id, argument))
+                    null ->
+                        if (id == "*" || id == "/") warning("Style id cannot be '*' or '/'")
+                        else add(Token.Start(id, argument))
                     "/" -> {
-                        if (argument != null) warning("Argument '$argument' is ignored on end tag '$id'")
-                        add(Token.End(id))
+                        ignoreArgument("end")
+                        add(
+                            when (id) {
+                                "/" -> Token.EndLast
+                                "*" -> Token.EndAll
+                                else -> Token.End(id)
+                            }
+                        )
                     }
                     "!" -> {
-                        if (argument != null) warning("Argument '$argument' is ignored on inline content tag '$id'")
+                        ignoreArgument("inline content")
                         add(Token.InlineContent(id))
                     }
                     "#" -> {
-                        if (argument != null) warning("Argument '$argument' is ignored on unicode tag '$id'")
-                        val code = id.toIntOrNull(16)
+                        ignoreArgument("unicode")
+                        val code = id.toIntOrNull(16)?.takeIf { it.isUnicodeCharacter() }
                         if (code == null) warning("Invalid unicode code '$id'")
                         else add(Token.Unicode(code))
                     }
                     "@" -> add(Token.Custom(id, argument))
-                    else -> warning("Unknown token type '${match.groups["type"]!!.value}'")
                 }
             }
         }
@@ -156,58 +171,44 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
             started.add(Started(token, styleProvider?.let { builder.pushStyle(it(token.argument)) }))
         }
 
-        // The builder can only close its last style: styles opened after the closed one are closed and reopened.
+        // The builder can only close its last style, so this also closes the styles opened after the first closed one.
+        fun closeFrom(position: Int) {
+            val closed = started.subList(position, started.size)
+            closed.firstNotNullOfOrNull { it.index }?.let { builder.pop(it) }
+            closed.clear()
+        }
+
         fun end(position: Int) {
-            val following = started.subList(position + 1, started.size).map { it.token }
-            started.subList(position, started.size).firstNotNullOfOrNull { it.index }?.let { builder.pop(it) }
-            started.subList(position, started.size).clear()
+            val following = started.drop(position + 1).map { it.token }
+            closeFrom(position)
             following.forEach { start(it) }
         }
 
         tokens.forEach { token ->
             when (token) {
-                is Token.Text -> {
-                    builder.append(token.text)
-                }
-                is Token.Unicode -> {
-                    val buffer = ByteBuffer.allocate(4)
-                    buffer.putInt(0, token.code)
-                    val text = Charsets.UTF_32.decode(buffer).toString()
-                    builder.append(text)
-                }
-                is Token.InlineContent -> {
-                    builder.appendInlineContent(token.id)
-                }
+                is Token.Text -> builder.append(token.text)
+                is Token.Unicode -> builder.append(Character.toString(token.code))
+                is Token.InlineContent -> builder.appendInlineContent(token.id)
                 is Token.Custom -> {
                     val build = customBuilds[token.id]
                     if (build == null) warning("Unknown custom build '${token.id}'")
                     else build(builder, token.argument)
                 }
-                is Token.Start -> {
-                    if (token.id == "*" || token.id == "/") warning("Style id cannot be '*' or '/'")
-                    else start(token)
-                }
+                is Token.Start -> start(token)
                 is Token.End -> {
-                    when (token.id) {
-                        "/" -> {
-                            if (started.isEmpty()) warning("Unexpected end of any style")
-                            else end(started.lastIndex)
-                        }
-                        "*" -> {
-                            started.firstNotNullOfOrNull { it.index }?.let { builder.pop(it) }
-                            started.clear()
-                        }
-                        else -> {
-                            val position = started.indexOfLast { it.token.id == token.id }
-                            if (position == -1) warning("Unexpected end of style '${token.id}'")
-                            else end(position)
-                        }
-                    }
+                    val position = started.indexOfLast { it.token.id == token.id }
+                    if (position == -1) warning("Unexpected end of style '${token.id}'")
+                    else end(position)
                 }
+                Token.EndLast -> {
+                    if (started.isEmpty()) warning("Unexpected end of any style")
+                    else end(started.lastIndex)
+                }
+                Token.EndAll -> closeFrom(0)
             }
         }
 
-        started.firstNotNullOfOrNull { it.index }?.let { builder.pop(it) }
+        closeFrom(0)
     }
 }
 
