@@ -1,6 +1,5 @@
 package fr.sb.card_composer.demo_deck.cards
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,12 +11,9 @@ import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -30,7 +26,8 @@ import fr.sb.card_composer.composable.Image
 import fr.sb.card_composer.composable.Text
 import fr.sb.card_composer.demo_deck.cardSize
 import fr.sb.card_composer.demo_deck.theme
-import fr.sb.card_composer.demo_deck.widget.HorizontallyHatched
+import fr.sb.card_composer.demo_deck.widget.Corners
+import fr.sb.card_composer.demo_deck.widget.HatchedText
 import fr.sb.card_composer.mm
 import kotlin.io.path.Path
 
@@ -46,36 +43,14 @@ fun tichuCards(): List<Card> {
             name = "One",
             back = cardBack,
         ) {
-            Box(
+            HatchedText(
+                text = "1",
+                fontSize = 128.sp,
+                fontWeight = FontWeight.Black,
                 modifier = Modifier
                     .align(Alignment.Center)
-            ) {
-                val density = LocalDensity.current
-                HorizontallyHatched(
-                    verticalGap = with(density) { .6.mm.toPx() },
-                    strokeWidth = with(density) { .2.mm.toPx() },
-                    angle = -22.5f,
-                ) {
-                    Text(
-                        text = "1",
-                        fontSize = 128.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.hatched()
-                    )
-                }
-                Text(
-                    text = "1",
-                    fontSize = 128.sp,
-                    fontWeight = FontWeight.Black,
-                    drawStyle = Stroke(with(density) { .1.mm.toPx() }),
-                )
-            }
-            listOf(
-                Modifier.align(Alignment.TopStart),
-                Modifier.align(Alignment.TopEnd),
-                Modifier.align(Alignment.BottomStart).rotate(180f),
-                Modifier.align(Alignment.BottomEnd).rotate(180f),
-            ).forEach {
+            )
+            Corners {
                 Text(
                     text = "1",
                     fontWeight = FontWeight.Black,
@@ -108,12 +83,7 @@ fun tichuCards(): List<Card> {
                     .fillMaxHeight(.9f)
                     .fillMaxWidth(.75f)
             )
-            listOf(
-                Modifier.align(Alignment.TopStart),
-                Modifier.align(Alignment.TopEnd),
-                Modifier.align(Alignment.BottomStart).rotate(180f),
-                Modifier.align(Alignment.BottomEnd).rotate(180f),
-            ).forEach {
+            Corners {
                 Icon(
                     icon = icon,
                     modifier = it

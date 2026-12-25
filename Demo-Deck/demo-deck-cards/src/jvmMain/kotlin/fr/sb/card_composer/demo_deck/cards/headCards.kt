@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.TextStyle
 import fr.sb.card_composer.Card
@@ -12,6 +11,7 @@ import fr.sb.card_composer.composable.Image
 import fr.sb.card_composer.demo_deck.Suits
 import fr.sb.card_composer.demo_deck.cardSize
 import fr.sb.card_composer.demo_deck.theme
+import fr.sb.card_composer.demo_deck.widget.Corners
 import fr.sb.card_composer.demo_deck.widget.SuitedCorner
 import kotlin.io.path.Path
 
@@ -35,12 +35,7 @@ fun headCards(): List<Card> = Suits.entries.flatMap { suit ->
                     .fillMaxWidth(.8f)
                     .fillMaxHeight(.55f)
             )
-            listOf(
-                Modifier.align(Alignment.TopStart),
-                Modifier.align(Alignment.TopEnd),
-                Modifier.align(Alignment.BottomStart).rotate(180f),
-                Modifier.align(Alignment.BottomEnd).rotate(180f),
-            ).forEach {
+            Corners {
                 SuitedCorner(
                     value = value,
                     suit = suit.symbol,

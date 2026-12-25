@@ -11,7 +11,6 @@ import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -27,6 +26,7 @@ import fr.sb.card_composer.composable.Text
 import fr.sb.card_composer.demo_deck.Suits
 import fr.sb.card_composer.demo_deck.cardSize
 import fr.sb.card_composer.demo_deck.theme
+import fr.sb.card_composer.demo_deck.widget.Corners
 import fr.sb.card_composer.mm
 import kotlin.io.path.Path
 
@@ -59,12 +59,7 @@ fun jokerCards() =
                     .fillMaxWidth(.8f)
                     .then(color)
             )
-            listOf(
-                Modifier.align(Alignment.TopStart),
-                Modifier.align(Alignment.TopEnd),
-                Modifier.align(Alignment.BottomStart).rotate(180f),
-                Modifier.align(Alignment.BottomEnd).rotate(180f),
-            ).forEach {
+            Corners {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = it
