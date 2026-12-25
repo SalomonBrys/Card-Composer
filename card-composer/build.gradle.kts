@@ -28,6 +28,10 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.pdfBox)
         }
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(compose.desktop.currentOs)
+        }
     }
 }
 
