@@ -36,6 +36,9 @@ import fr.sb.card_composer.inch
 import fr.sb.card_composer.mm
 import fr.sb.card_composer.pt
 import java.awt.Dialog
+import javax.swing.JOptionPane
+import kotlin.io.path.exists
+import kotlin.io.path.name
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -412,8 +415,17 @@ internal object PdfExporter : Exporter {
         dialog.file = "cards.pdf"
         dialog.isVisible = true
         val file = dialog.files.singleOrNull() ?: return null
-        if (file.extension != "pdf") return Path(file.absolutePath + ".pdf")
-        return Path(file.absolutePath)
+        if (file.extension.equals("pdf", ignoreCase = true)) return Path(file.absolutePath)
+
+        // The dialog has only checked the file without its extension.
+        val path = Path(file.absolutePath + ".pdf")
+        if (path.exists()) {
+            val answer = JOptionPane.showConfirmDialog(
+                parent, "${path.name} already exists. Do you want to replace it?", "Export", JOptionPane.YES_NO_OPTION
+            )
+            if (answer != JOptionPane.YES_OPTION) return null
+        }
+        return path
     }
 
 }
