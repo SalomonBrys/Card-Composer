@@ -250,7 +250,7 @@ internal object PdfExporter : Exporter {
             val groups = exportedCards.groupBy { it.groupKey ?: UNGROUPED_LABEL }
 
             groups.forEach { (groupName, group) ->
-                require(group.map { it.size }.distinct().size == 1) { "All cards of group $groupName be of the same size" }
+                require(group.map { it.size }.distinct().size == 1) { "All cards of group '$groupName' must be of the same size" }
             }
 
             var exportedCopies = 0
@@ -281,9 +281,9 @@ internal object PdfExporter : Exporter {
                 if (rotate) PtSize(originalCardSize.height, originalCardSize.width)
                 else originalCardSize
             val cardsPerRow = floor(pageSafeSize.width / cardSize.width).toInt()
-            require(cardsPerRow > 0) { "$groupName's cards width is too large to fit on the requested page width (${pageSafeSize.width.value} pt)" }
+            require(cardsPerRow > 0) { "The width of the cards of group '$groupName' is too large to fit on the requested page width (${pageSafeSize.width.value} pt)" }
             val rowsPerPage = floor(pageSafeSize.height / cardSize.height).toInt()
-            require(rowsPerPage > 0) { "$groupName's cards height is too large to fit on the requested page width (${pageSafeSize.height.value} pt)" }
+            require(rowsPerPage > 0) { "The height of the cards of group '$groupName' is too large to fit on the requested page height (${pageSafeSize.height.value} pt)" }
 
             val contentSize = PtSize(
                 width = cardSize.width * cardsPerRow,
@@ -435,7 +435,7 @@ internal object PdfExporter : Exporter {
     }
 
     override fun requestOutput(parent: Dialog): Path? {
-        val dialog = FileDialog(parent, "Output Directory", FileDialog.SAVE)
+        val dialog = FileDialog(parent, "Output File", FileDialog.SAVE)
         dialog.filenameFilter = FilenameFilter { _, name -> name.endsWith(".pdf") }
         dialog.file = "cards.pdf"
         dialog.isVisible = true
