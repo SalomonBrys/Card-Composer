@@ -81,4 +81,19 @@ class TextFormatterTest {
         TextFormatter { onWarning { warnings.add(it) } }.formatted("a <nope>b")
         assertEquals(listOf("Unknown style id 'nope' in \"a <nope>b\""), warnings)
     }
+
+    @Test
+    fun tagsCanBeEscaped() {
+        val text = TextFormatter().formatted("a \\<3> <b>b</b> \\<b>")
+        assertEquals("a <3> b <b>", text.text)
+        assertEquals(6 to 7, text.spanStyles.single().let { it.start to it.end })
+    }
+
+    @Test
+    fun idsCanContainUnderscores() {
+        val formatter = TextFormatter { style("my_style") { SpanStyle(color = Color.Red) } }
+        val text = formatter.formatted("<my_style>x</my_style>")
+        assertEquals("x", text.text)
+        assertEquals(Color.Red, text.colorOf('x'))
+    }
 }

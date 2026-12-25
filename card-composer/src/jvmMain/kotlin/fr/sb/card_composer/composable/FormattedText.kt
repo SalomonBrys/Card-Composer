@@ -11,7 +11,7 @@ import java.nio.ByteBuffer
 import kotlin.text.get
 
 
-private val ftToken = Regex("<(?<type>[/!#@])?(?<commands>[a-zA-Z0-9|,/!#@:*+-]+)>")
+private val ftToken = Regex("""\\<|<(?<type>[/!#@])?(?<commands>[a-zA-Z0-9_|,/!#@:*+-]+)>""")
 
 /**
  * A utility class for formatting annotated text. The `TextFormatter` uses token-based parsing
@@ -34,6 +34,8 @@ private val ftToken = Regex("<(?<type>[/!#@])?(?<commands>[a-zA-Z0-9|,/!#@:*+-]+
  * - **Unicode**: `<#hexcode>` - Inserts a Unicode character using UTF-32 hexadecimal code
  * - **Custom Build**: `<@id>` or `<@id:argument>` - Executes a custom build function with the given id and optional argument
  * - **Multiple Commands**: `<cmd1,cmd2,cmd3>` - Multiple commands can be combined in a single token separated by commas
+ *
+ * A `<` preceded by a backslash is inserted as is: `\<b>` displays `<b>`.
  *
  * ## Predefined Styles
  * 
@@ -104,6 +106,11 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
             if (match.range.start != position) {
                 add(Token.Text(text.substring(position, match.range.start)))
             }
+            position = match.range.endInclusive + 1
+            if (match.value == "\\<") {
+                add(Token.Text("<"))
+                return@forEach
+            }
             val commands = match.groups["commands"]!!.value.split(",")
             commands.filter { it.isNotEmpty() }.forEach { command ->
                 val split = command.split(':', limit = 2)
@@ -129,7 +136,6 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
                     else -> warning("Unknown token type '${match.groups["type"]!!.value}'")
                 }
             }
-            position = match.range.endInclusive + 1
         }
         if (position < text.length) {
             add(Token.Text(text.substring(position)))

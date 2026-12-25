@@ -141,6 +141,7 @@ The `FormattedText` utility allows you to use a simple tag-based syntax for rich
 - **Unicode**: `<#2665>` (Inserts ♥).
 - **Inline Content**: `<!icon_id>` (Inserts a Composable placeholder).
 - **Closing tags**: `<//>` closes the last opened tag, `</*>` closes all tags.
+- **Escaping**: `\<` inserts a literal `<` (written `"\\<"` in a Kotlin string).
 
 ### Usage
 ```kotlin
