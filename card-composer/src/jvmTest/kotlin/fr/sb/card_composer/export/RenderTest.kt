@@ -13,6 +13,7 @@ import fr.sb.card_composer.CardFace
 import fr.sb.card_composer.CardSize
 import fr.sb.card_composer.CardTheme
 import fr.sb.card_composer.mm
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
@@ -28,7 +29,7 @@ internal fun renderImage(
     rotation: PngExporter.Rotation? = null,
     pixelPerInch: Int = 300,
 ): BufferedImage = runBlocking {
-    ImageIO.read(renderCardFaceBitmap(face, bleed, rotation, pixelPerInch).inputStream())
+    ImageIO.read(renderCardFaceBitmap("test", face, bleed, rotation, pixelPerInch).inputStream())
 }
 
 class RenderTest {
@@ -74,5 +75,12 @@ class RenderTest {
         for (y in 0 until image.height) for (x in 0 until image.width) {
             assertEquals(image.at(x, y), rotated.at(image.height - 1 - y, x))
         }
+    }
+
+    @Test
+    fun failuresKeepTheirCauseAndTheNameOfTheCard() {
+        val failure = assertFailsWith<IllegalStateException> { renderImage(pokerFace { error("boom") }) }
+        assertEquals("Failed to render test: boom", failure.message)
+        assertEquals("boom", generateSequence<Throwable>(failure) { it.cause }.last().message)
     }
 }

@@ -31,6 +31,8 @@ import fr.sb.card_composer.backFace
 import fr.sb.card_composer.export.PngExporter.Bleed
 import fr.sb.card_composer.export.PngExporter.Rotation
 import fr.sb.card_composer.frontFace
+import kotlin.io.path.nameWithoutExtension
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -128,6 +130,7 @@ internal object PngExporter : Exporter {
                 val all = faces.map { (path, face) ->
                     launch(Dispatchers.Default) {
                         val pngBytes = renderCardFaceBitmap(
+                            name = path.nameWithoutExtension,
                             face = face,
                             bleed = if (withBleed) Bleed.All else Bleed.None,
                             rotation = if (forcePortrait && CardSize.isLandscape(face.size)) Rotation.Clockwise else null,
@@ -191,25 +194,33 @@ internal object PngExporter : Exporter {
 /**
  * Renders a card face as a PNG image.
  *
+ * @param name The name of the face, used in error messages.
  * @param bleed The sides on which the bleed is kept, relative to the image *after* its [rotation].
  */
 internal suspend fun renderCardFaceBitmap(
+    name: String,
     face: CardFace,
     bleed: Bleed,
     rotation: Rotation?,
     pixelPerInch: Int,
 ): ByteArray =
     withContext(Dispatchers.Default) {
-        repeat(10) {
+        val failures = ArrayList<Exception>()
+        repeat(RENDER_ATTEMPTS) { attempt ->
+            if (attempt > 0) delay(50.milliseconds)
             try {
                 return@withContext renderCardFaceBitmapBlocking(face, bleed, rotation, pixelPerInch)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                failures.add(e)
             }
-            delay(50.milliseconds)
         }
-        error("Failed to render card face bitmap")
+        throw IllegalStateException("Failed to render $name: ${failures.last().message}", failures.last())
     }
+
+// Rendering used to fail sporadically, hence the retries.
+private const val RENDER_ATTEMPTS = 3
 
 private fun renderCardFaceBitmapBlocking(
     face: CardFace,

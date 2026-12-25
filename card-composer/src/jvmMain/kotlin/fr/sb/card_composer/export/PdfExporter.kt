@@ -343,6 +343,7 @@ internal object PdfExporter : Exporter {
                             name = name,
                             png = async(Dispatchers.Default) {
                                 renderCardFaceBitmap(
+                                    name = name,
                                     face = face,
                                     bleed = bleed,
                                     rotation = rotation,
