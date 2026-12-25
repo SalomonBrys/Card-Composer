@@ -41,3 +41,7 @@ To generate your own printable PDF or PNG files of this deck, follow these steps
    - Once the app is running, click on the **export button** (the last one of the toolbar).
    - Configure your export settings (paper format, cards, etc.) to your liking.
    - Enjoy your new printable deck!
+
+## License
+
+This deck, including its illustrations, is available under the [MIT License](../LICENSE).

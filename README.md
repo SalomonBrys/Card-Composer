@@ -251,4 +251,4 @@ This will open a window where you can:
 
 ## License
 
-Card Composer is available under the [MIT License](LICENSE).
+Card Composer and its demo deck, including the illustrations, are available under the [MIT License](LICENSE).
