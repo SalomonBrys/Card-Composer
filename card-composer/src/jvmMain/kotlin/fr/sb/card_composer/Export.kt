@@ -62,7 +62,9 @@ import kotlinx.coroutines.launch
 internal fun Export(
     cards: List<Card>,
 ) {
-    val selected = remember { mutableStateSetOf(*cards.toTypedArray()) }
+    val selected = remember { mutableStateSetOf(*cards.map { it.key }.toTypedArray()) }
+    // Cards may change while the dialog is opened: they are selected by key, and removed ones are ignored.
+    val selectedCards = cards.filter { it.key in selected }
 
     Surface(Modifier.fillMaxSize()) {
         var progress: Exporter.Progress? by remember { mutableStateOf(null) }
@@ -125,12 +127,12 @@ internal fun Export(
                             onClick = {
                                 scope.launch {
                                     progress = Exporter.Progress.Initial
-                                    exporter.export(cards.filter { it in selected })
+                                    exporter.export(selectedCards)
                                         .collect { progress = it }
                                     progress = null
                                 }
                             },
-                            enabled = selected.isNotEmpty() && exporter.isConfigValid(),
+                            enabled = selectedCards.isNotEmpty() && exporter.isConfigValid(),
                         ) {
                             Text("Export")
                         }
@@ -154,13 +156,13 @@ internal fun Export(
                             ) {
                                 TriStateCheckbox(
                                     state = when {
-                                        selected.isEmpty() -> ToggleableState.Off
-                                        selected.size == cards.size -> ToggleableState.On
+                                        selectedCards.isEmpty() -> ToggleableState.Off
+                                        selectedCards.size == cards.size -> ToggleableState.On
                                         else -> ToggleableState.Indeterminate
                                     },
                                     onClick = {
-                                        if (selected.isEmpty()) {
-                                            selected.addAll(cards)
+                                        if (selectedCards.isEmpty()) {
+                                            selected.addAll(cards.map { it.key })
                                         } else {
                                             selected.clear()
                                         }
@@ -206,7 +208,7 @@ internal fun Export(
                                                 Icon(Icons.Filled.ExpandMore, null)
                                             }
                                         }
-                                        val groupSelected = selected.filter { it.groupKey == groupName }
+                                        val groupSelected = group.filter { it.key in selected }
                                         TriStateCheckbox(
                                             state = when {
                                                 groupSelected.isEmpty() -> ToggleableState.Off
@@ -215,9 +217,9 @@ internal fun Export(
                                             },
                                             onClick = {
                                                 if (groupSelected.isEmpty()) {
-                                                    selected.addAll(group)
+                                                    selected.addAll(group.map { it.key })
                                                 } else {
-                                                    selected.removeAll(group)
+                                                    selected.removeAll(group.map { it.key })
                                                 }
                                             }
                                         )
@@ -237,12 +239,12 @@ internal fun Export(
                                         .padding(start = 16.dp)
                                 ) {
                                     Checkbox(
-                                        checked = card in selected,
+                                        checked = card.key in selected,
                                         onCheckedChange = {
                                             if (it) {
-                                                selected.add(card)
+                                                selected.add(card.key)
                                             } else {
-                                                selected.remove(card)
+                                                selected.remove(card.key)
                                             }
                                         },
                                     )

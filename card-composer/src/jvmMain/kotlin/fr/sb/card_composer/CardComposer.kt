@@ -108,23 +108,39 @@ public fun CardComposer(
     ) {
         var showExportDialog by remember { mutableStateOf(false) }
         Surface {
+            if (cards.isEmpty()) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Text("There is no card to display")
+                }
+                return@Surface
+            }
+
             Column(
                 Modifier
                     .fillMaxSize()
             ) {
-                var groupFilter: GroupFilter? by remember { mutableStateOf(null) }
-                var cardIndex by remember { mutableStateOf(0) }
+                // The cards may change: the selected group and index may not exist anymore.
+                var selectedFilter: GroupFilter? by remember { mutableStateOf(null) }
+                val groupFilter = selectedFilter?.takeIf { it.group in groups }
+                var selectedIndex by remember { mutableStateOf(0) }
 
                 val cardList = remember(cards, groupFilter) {
                     groupFilter?.let { groups[it.group]!! } ?: cards
                 }
 
+                val cardIndex = selectedIndex.coerceAtMost(cardList.lastIndex)
+
                 val updatedCardList by rememberUpdatedState(cardList)
                 LaunchedEffect(keyEvents) {
                     keyEvents.collect {
-                        cardIndex = when (it) {
-                            ComposerKeyEvent.Next -> (cardIndex + 1).coerceAtMost(updatedCardList.lastIndex)
-                            ComposerKeyEvent.Previous -> (cardIndex - 1).coerceAtLeast(0)
+                        val lastIndex = updatedCardList.lastIndex
+                        val currentIndex = selectedIndex.coerceAtMost(lastIndex)
+                        selectedIndex = when (it) {
+                            ComposerKeyEvent.Next -> (currentIndex + 1).coerceAtMost(lastIndex)
+                            ComposerKeyEvent.Previous -> (currentIndex - 1).coerceAtLeast(0)
                         }
                     }
                 }
@@ -176,7 +192,7 @@ public fun CardComposer(
                         Row {
                             IconButton(
                                 onClick = {
-                                    cardIndex = (cardIndex - 1).coerceAtLeast(0)
+                                    selectedIndex = (cardIndex - 1).coerceAtLeast(0)
                                 },
                                 enabled = cardIndex > 0,
                             ) {
@@ -206,8 +222,8 @@ public fun CardComposer(
                                     DropdownMenuItem(
                                         text = { Text("All") },
                                         onClick = {
-                                            cardIndex = 0
-                                            groupFilter = null
+                                            selectedIndex = 0
+                                            selectedFilter = null
                                             groupsExpanded = false
                                         },
                                     )
@@ -216,8 +232,8 @@ public fun CardComposer(
                                         DropdownMenuItem(
                                             text = { Text(filter.label) },
                                             onClick = {
-                                                cardIndex = 0
-                                                groupFilter = filter
+                                                selectedIndex = 0
+                                                selectedFilter = filter
                                                 groupsExpanded = false
                                             },
                                         )
@@ -249,7 +265,7 @@ public fun CardComposer(
                                         DropdownMenuItem(
                                             text = { Text(card.let { if (groupFilter == null) it.fullName else it.name }) },
                                             onClick = {
-                                                cardIndex = index
+                                                selectedIndex = index
                                                 cardsExpanded = false
                                             },
                                         )
@@ -258,7 +274,7 @@ public fun CardComposer(
                             }
                             IconButton(
                                 onClick = {
-                                    cardIndex = (cardIndex + 1).coerceAtMost(cardList.lastIndex)
+                                    selectedIndex = (cardIndex + 1).coerceAtMost(cardList.lastIndex)
                                 },
                                 enabled = cardIndex < cardList.lastIndex,
                             ) {
