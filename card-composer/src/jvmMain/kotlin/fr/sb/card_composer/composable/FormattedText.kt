@@ -8,7 +8,6 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import java.nio.ByteBuffer
-import java.util.LinkedList
 import kotlin.text.get
 
 
@@ -134,14 +133,23 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
 
     public fun append(builder: AnnotatedString.Builder, text: String) {
         val tokens = tokenize(text)
-        val started = LinkedList<Pair<Int, Token.Start>>()
+        // Styles are pushed when their tag is opened, so that an inner style overrides the styles around it.
+        // A null index means that the style is unknown: it is tracked only to match its end tag.
+        class Started(val token: Token.Start, val index: Int?)
+        val started = ArrayList<Started>()
 
-        fun addStyle(start: Int, id: String, argument: String?) {
-            val styleProvider = styles[id]
-            if (styleProvider == null) warning("Unknown style id '${id}'")
-            else {
-                builder.addStyle(styleProvider(argument), start, builder.length)
-            }
+        fun start(token: Token.Start) {
+            val styleProvider = styles[token.id]
+            if (styleProvider == null) warning("Unknown style id '${token.id}'")
+            started.add(Started(token, styleProvider?.let { builder.pushStyle(it(token.argument)) }))
+        }
+
+        // The builder can only close its last style: styles opened after the closed one are closed and reopened.
+        fun end(position: Int) {
+            val following = started.subList(position + 1, started.size).map { it.token }
+            started.subList(position, started.size).firstNotNullOfOrNull { it.index }?.let { builder.pop(it) }
+            started.subList(position, started.size).clear()
+            following.forEach { start(it) }
         }
 
         tokens.forEach { token ->
@@ -165,41 +173,29 @@ public class TextFormatter(build: Builder.() -> Unit = {}) {
                 }
                 is Token.Start -> {
                     if (token.id == "*" || token.id == "/") warning("Style id cannot be '*' or '/'")
-                    else {
-                        started.addFirst(builder.length to token)
-                    }
+                    else start(token)
                 }
                 is Token.End -> {
                     when (token.id) {
                         "/" -> {
                             if (started.isEmpty()) warning("Unexpected end of any style")
-                            else {
-                                val (startPosition, startToken) = started.removeFirst()
-                                addStyle(startPosition, startToken.id, startToken.argument)
-                            }
+                            else end(started.lastIndex)
                         }
                         "*" -> {
-                            started.forEach { (startPosition, startToken) ->
-                                addStyle(startPosition, startToken.id, startToken.argument)
-                            }
+                            started.firstNotNullOfOrNull { it.index }?.let { builder.pop(it) }
                             started.clear()
                         }
                         else -> {
-                            val styleIndex = started.indexOfFirst { (_, startToken) -> startToken.id == token.id }
-                            if (styleIndex == -1) warning("Unexpected end of style '${token.id}'")
-                            else {
-                                val (startPosition, startToken) = started.removeAt(styleIndex)
-                                addStyle(startPosition, startToken.id, startToken.argument)
-                            }
+                            val position = started.indexOfLast { it.token.id == token.id }
+                            if (position == -1) warning("Unexpected end of style '${token.id}'")
+                            else end(position)
                         }
                     }
                 }
             }
         }
 
-        started.forEach { (startPosition, startToken) ->
-            addStyle(startPosition, startToken.id, startToken.argument)
-        }
+        started.firstNotNullOfOrNull { it.index }?.let { builder.pop(it) }
     }
 }
 

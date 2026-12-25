@@ -1,5 +1,8 @@
 package fr.sb.card_composer.composable
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import kotlin.test.Test
@@ -36,5 +39,39 @@ class TextFormatterTest {
         }
         val span = text.spanStyles.single()
         assertEquals("3", text.text.substring(span.start, span.end))
+    }
+
+    private val colors = TextFormatter {
+        style("c") { SpanStyle(color = if (it == "red") Color.Red else Color.Blue) }
+    }
+
+    // Compose applies spans in order: the last one that covers a character wins.
+    private fun AnnotatedString.colorOf(char: Char): Color {
+        val index = text.indexOf(char)
+        return spanStyles.last { index in it.start until it.end }.item.color
+    }
+
+    @Test
+    fun innerStyleOverridesOuterStyleStartingAtTheSamePosition() {
+        val nested = colors.formatted("<c:red><c:blue>B</c>A</c>")
+        assertEquals(Color.Blue, nested.colorOf('B'))
+        assertEquals(Color.Red, nested.colorOf('A'))
+        assertEquals(Color.Blue, colors.formatted("<c:red,c:blue>B</*>").colorOf('B'))
+    }
+
+    @Test
+    fun stylesCanOverlap() {
+        val text = TextFormatter().formatted("<b>a<i>b</b>c</i>d")
+        fun covered(select: (SpanStyle) -> Boolean) = text.text.indices
+            .filter { i -> text.spanStyles.any { i in it.start until it.end && select(it.item) } }
+        assertEquals(listOf(0, 1), covered { it.fontWeight != null })
+        assertEquals(listOf(1, 2), covered { it.fontStyle != null })
+    }
+
+    @Test
+    fun unknownStylesAreIgnored() {
+        val text = TextFormatter().formatted("<nope>a<b>b</nope>c</b>")
+        assertEquals("abc", text.text)
+        assertEquals(setOf(1 to 2, 2 to 3), text.spanStyles.map { it.start to it.end }.toSet())
     }
 }
