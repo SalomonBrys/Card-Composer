@@ -35,7 +35,7 @@ class PdfGridTest {
         val sizes = listOf(CardSize.Bridge, CardSize.Domino, CardSize.MiniEuropean, CardSize.MiniUS, CardSize.Poker, CardSize.Trump, CardSize.Square)
         for (page in listOf(a4, a4Landscape, letter)) for (size in sizes) {
             val grid = grid(page, size.portrait)
-            val margin = minOf(grid.topLeft.x, grid.topLeft.y) - CardSize.bleed - grid.markLength
+            val margin = minOf(grid.origin.x, grid.origin.y) - CardSize.bleed - grid.markLength
             assertTrue(margin.value >= 2.5.mm.value - 0.01f, "$size on $page: $margin")
         }
     }
@@ -52,5 +52,56 @@ class PdfGridTest {
             val page = PtSize((width * count).mm + (2.5.mm + 2.mm + CardSize.bleed) * 2, 297.mm)
             assertEquals(count, grid(page, PtSize(width.mm, 50.mm)).cardsPerRow, "$count cards of $width mm")
         }
+    }
+
+    private fun bleeds(count: Int, mirrored: Boolean = false) =
+        grid(a4, CardSize.Poker.portrait).placements(count, mirrored).map { it.bleed }
+
+    @Test
+    fun cardsHaveABleedOnlyOnTheSidesWithoutNeighbour() {
+        val full = bleeds(9)
+        assertEquals(Bleed(top = true, left = true), full[0])
+        assertEquals(Bleed(top = true), full[1])
+        assertEquals(Bleed.None, full[4])
+        assertEquals(Bleed(bottom = true, right = true), full[8])
+
+        // Two rows, with only one card in the second one.
+        val partial = bleeds(4)
+        assertEquals(Bleed(top = true, left = true), partial[0])
+        assertEquals(Bleed(top = true, bottom = true), partial[1])
+        assertEquals(Bleed(bottom = true, left = true, right = true), partial[3])
+
+        assertEquals(listOf(Bleed.All), bleeds(1))
+    }
+
+    @Test
+    fun backsAreBehindTheirFronts() {
+        val grid = grid(a4, CardSize.Poker.portrait)
+        for (count in 1..grid.cardsPerPage) {
+            val fronts = grid.placements(count, mirrored = false)
+            val backs = grid.placements(count, mirrored = true)
+            fronts.zip(backs).forEach { (front, back) ->
+                assertEquals(a4.width.value, front.offset.x.value + front.size.width.value + back.offset.x.value, 0.01f)
+                assertEquals(front.offset.y, back.offset.y)
+                assertEquals(front.size, back.size)
+            }
+        }
+    }
+
+    @Test
+    fun thereIsACutMarkAtBothEndsOfEachCut() {
+        val marks = grid(a4, CardSize.Poker.portrait).cutMarks
+        assertEquals(16, marks.size)
+        marks.forEach { (start, end) ->
+            assertTrue(start.x == end.x || start.y == end.y)
+            listOf(start, end).forEach {
+                assertTrue(it.x.value in 0f..a4.width.value && it.y.value in 0f..a4.height.value)
+            }
+        }
+    }
+
+    @Test
+    fun aPageCannotContainMoreCardsThanItsGrid() {
+        assertFailsWith<IllegalArgumentException> { bleeds(10) }
     }
 }

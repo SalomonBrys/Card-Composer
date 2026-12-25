@@ -1,12 +1,8 @@
 package fr.sb.card_composer
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,9 +19,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.onSizeChanged
@@ -35,94 +32,77 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.min
 
+private val cornerRadius = 2.mm
+
 @Composable
 internal fun CardPreview(
     face: CardFace,
     hideBleed: Boolean,
     showSafeArea: Boolean,
+    modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.Center,
-    modifier: Modifier = Modifier.Companion,
 ) {
     var boxSize: IntSize by remember { mutableStateOf(IntSize.Zero) }
     Box(
         contentAlignment = contentAlignment,
-        modifier =
-            modifier
-                .padding(16.dp)
-                .onSizeChanged { boxSize = it }
+        modifier = modifier
+            .padding(16.dp)
+            .onSizeChanged { boxSize = it }
     ) {
         if (boxSize != IntSize.Zero) {
             val fullCardSize = CardSize.fullSize(face.size)
-            val widthRatio = boxSize.width.toFloat() / fullCardSize.width.value
-            val heightRatio = boxSize.height.toFloat() / fullCardSize.height.value
+            val widthRatio = boxSize.width / fullCardSize.width.value
+            val heightRatio = boxSize.height / fullCardSize.height.value
+            val safeAreaColor = MaterialTheme.colorScheme.primaryContainer
+            val backgroundColor = MaterialTheme.colorScheme.background
 
-            CompositionLocalProvider(
-                LocalDensity provides Density(min(widthRatio, heightRatio)),
-                CardTheme provides face.theme,
-                LocalCardSize provides face.size,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .width(fullCardSize.width)
-                            .height(fullCardSize.height)
-                            .clipToBounds()
-                ) {
-                    val density = LocalDensity.current
-
-                    val primaryColor = MaterialTheme.colorScheme.primaryContainer
-                    Box(
-                        content = face.content,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(CardTheme.cardBackground)
-                            .drawWithContent {
-                                drawContent()
-                                if (!showSafeArea) return@drawWithContent
-                                val innerSafeAreaPx = with(density) { CardSize.safePadding.toPx() }
-                                drawRoundRect(
-                                    color = primaryColor,
-                                    topLeft = Offset(innerSafeAreaPx, innerSafeAreaPx),
-                                    size = Size(
-                                        width = size.width - innerSafeAreaPx * 2,
-                                        height = size.height - innerSafeAreaPx * 2,
-                                    ),
-                                    cornerRadius = CornerRadius(2.mm.toPx()),
-                                    style = Stroke(
-                                        width = .6.mm.toPx(),
-                                        pathEffect = PathEffect.dashPathEffect(
-                                            floatArrayOf(
-                                                1.mm.toPx(),
-                                                1.mm.toPx()
-                                            )
-                                        ),
-                                    ),
-                                    alpha = .8f,
-                                )
-                            }
-                    )
-
-                    val bgColor = MaterialTheme.colorScheme.background
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val outerBleeding = with(density) { CardSize.bleed.toPx() }
-                        val circlePath = Path().apply {
-                            addRoundRect(
-                                RoundRect(
-                                    left = outerBleeding,
-                                    top = outerBleeding,
-                                    right = size.width - outerBleeding,
-                                    bottom = size.height - outerBleeding,
-                                    cornerRadius = CornerRadius(with(density) { 2.mm.toPx() })
-                                )
-                            )
+            CompositionLocalProvider(LocalDensity provides Density(min(widthRatio, heightRatio))) {
+                CardFaceContent(
+                    face = face,
+                    modifier = Modifier
+                        .size(fullCardSize)
+                        .clipToBounds()
+                        .drawWithContent {
+                            drawContent()
+                            if (showSafeArea) drawSafeArea(safeAreaColor)
+                            drawBleedMask(backgroundColor, alpha = if (hideBleed) 1f else 0.2f)
                         }
-                        clipPath(circlePath, clipOp = ClipOp.Difference) {
-                            drawRect(SolidColor(bgColor), alpha = if (hideBleed) 1f else 0.2f)
-                        }
-                    }
-                }
+                )
             }
         }
     }
+}
 
+private fun DrawScope.drawSafeArea(color: Color) {
+    val padding = CardSize.safePadding.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(padding, padding),
+        size = Size(size.width - padding * 2, size.height - padding * 2),
+        cornerRadius = CornerRadius(cornerRadius.toPx()),
+        style = Stroke(
+            width = .6.mm.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.mm.toPx(), 1.mm.toPx())),
+        ),
+        alpha = .8f,
+    )
+}
+
+/** Covers what is outside the cut line. */
+private fun DrawScope.drawBleedMask(color: Color, alpha: Float) {
+    val bleed = CardSize.bleed.toPx()
+    val cutLine = Path().apply {
+        addRoundRect(
+            RoundRect(
+                left = bleed,
+                top = bleed,
+                right = size.width - bleed,
+                bottom = size.height - bleed,
+                cornerRadius = CornerRadius(cornerRadius.toPx()),
+            )
+        )
+    }
+    clipPath(cutLine, clipOp = ClipOp.Difference) {
+        drawRect(color, alpha = alpha)
+    }
 }

@@ -1,18 +1,20 @@
 package fr.sb.card_composer.export
 
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import fr.sb.card_composer.Card
+import kotlinx.coroutines.flow.Flow
 import java.awt.Dialog
 import java.nio.file.Path
-import kotlinx.coroutines.flow.Flow
 
+/** An export format, with the state of its settings in the export dialog. */
 internal sealed interface Exporter {
     val name: String
 
+    val isConfigValid: Boolean
+
+    /** The form that edits the configuration, to be displayed in a column. */
     @Composable
-    fun ColumnScope.Config()
-    fun isConfigValid(): Boolean
+    fun Settings()
 
     /**
      * Asks the user where to export, and returns null if they cancel.
@@ -22,17 +24,17 @@ internal sealed interface Exporter {
     fun requestOutput(parent: Dialog): Path?
 
     /** Exports with the configuration as it is when this function is called: later changes are ignored. */
-    fun export(cards: List<Card>, output: Path): Flow<Progress>
+    fun export(cards: List<Card>, output: Path): Flow<ExportProgress>
+}
 
-    data class Progress(
-        val current: Int,
-        val count: Int,
-    ) {
-        fun progress() = current.toFloat() / count.toFloat()
+internal data class ExportProgress(
+    val current: Int,
+    val total: Int,
+) {
+    val fraction: Float get() = current.toFloat() / total
 
-        companion object {
-            val Initial = Progress(0, Int.MAX_VALUE)
-        }
+    companion object {
+        val Initial = ExportProgress(0, 1)
     }
 }
 
@@ -45,9 +47,3 @@ internal fun List<Card>.exported(): List<Card> {
     }
     return exported
 }
-
-private const val MAX_PIXEL_PER_INCH = 1200
-
-/** Returns null if the text is not a supported resolution. */
-internal fun parsePixelPerInch(text: String): Int? =
-    text.trim().toIntOrNull()?.takeIf { it in 1..MAX_PIXEL_PER_INCH }

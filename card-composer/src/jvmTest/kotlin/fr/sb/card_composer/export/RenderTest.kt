@@ -28,8 +28,8 @@ internal fun pokerFace(content: @Composable BoxScope.() -> Unit) =
 
 internal fun renderImage(
     face: CardFace,
-    bleed: PngExporter.Bleed = PngExporter.Bleed.All,
-    rotation: PngExporter.Rotation? = null,
+    bleed: Bleed = Bleed.All,
+    rotation: Rotation? = null,
     pixelPerInch: Int = 300,
 ): BufferedImage = runBlocking {
     ImageIO.read(renderCardFaceBitmap("test", face, bleed, rotation, pixelPerInch).inputStream())
@@ -40,7 +40,7 @@ class RenderTest {
     fun sizeDependsOnBleed() {
         val full = renderImage(pokerFace {})
         assertEquals(819 to 1114, full.width to full.height)
-        val cropped = renderImage(pokerFace {}, bleed = PngExporter.Bleed.None)
+        val cropped = renderImage(pokerFace {}, bleed = Bleed.None)
         assertEquals(743 to 1038, cropped.width to cropped.height)
     }
 
@@ -55,7 +55,7 @@ class RenderTest {
 
     @Test
     fun bleedIsRelativeToTheRotatedImage() {
-        val image = renderImage(markedFace, PngExporter.Bleed(top = true), PngExporter.Rotation.Clockwise)
+        val image = renderImage(markedFace, Bleed(top = true), Rotation.Clockwise)
         assertEquals(1038 to 781, image.width to image.height)
         assertEquals(0xFF0000, image.at(image.width / 2, 5))
         assertEquals(0x0000FF, image.at(5, image.height / 2))
@@ -65,16 +65,16 @@ class RenderTest {
 
     @Test
     fun rotationTurnsTheCardInTheRequestedDirection() {
-        val clockwise = renderImage(markedFace, PngExporter.Bleed.None, PngExporter.Rotation.Clockwise)
+        val clockwise = renderImage(markedFace, Bleed.None, Rotation.Clockwise)
         assertEquals(0x00FF00, clockwise.at(clockwise.width - 10, 10))
-        val counterClockwise = renderImage(markedFace, PngExporter.Bleed.None, PngExporter.Rotation.CounterClockwise)
+        val counterClockwise = renderImage(markedFace, Bleed.None, Rotation.CounterClockwise)
         assertEquals(0x00FF00, counterClockwise.at(10, counterClockwise.height - 10))
     }
 
     @Test
     fun rotationKeepsEveryPixel() {
         val image = renderImage(markedFace, pixelPerInch = 72)
-        val rotated = renderImage(markedFace, rotation = PngExporter.Rotation.Clockwise, pixelPerInch = 72)
+        val rotated = renderImage(markedFace, rotation = Rotation.Clockwise, pixelPerInch = 72)
         for (y in 0 until image.height) for (x in 0 until image.width) {
             assertEquals(image.at(x, y), rotated.at(image.height - 1 - y, x))
         }
@@ -89,7 +89,7 @@ class RenderTest {
 
     @Test
     fun pngContainsItsResolution() {
-        val png = runBlocking { renderCardFaceBitmap("test", pokerFace {}, PngExporter.Bleed.All, null, 300) }
+        val png = runBlocking { renderCardFaceBitmap("test", pokerFace {}, Bleed.All, null, 300) }
         val reader = ImageIO.getImageReadersByFormatName("png").next()
         reader.input = ImageIO.createImageInputStream(png.inputStream())
         val root = reader.getImageMetadata(0).getAsTree("javax_imageio_png_1.0") as Element
