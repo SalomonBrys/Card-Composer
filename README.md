@@ -167,6 +167,30 @@ Text(
 )
 ```
 
+## TextFlow
+
+`TextFlow` displays a text that flows around obstacles, such as an image that overlaps the text box of a card. It accepts the same styling parameters as `Text`, and the result of a `TextFormatter`.
+
+```kotlin
+TextFlow(
+    text = formatter.formatted("When you trade, <b>gain</b> one more gold."),
+    verticalAlignment = Alignment.CenterVertically,
+    autoSize = TextFlowAutoSize(minFontSize = 5.sp, maxFontSize = 9.sp),
+) {
+    Image(
+        path = Path("coins.png"),
+        modifier = Modifier
+            .size(12.mm)
+            .obstacle(Alignment.BottomStart, shape = CircleShape, margin = 1.mm)
+    )
+}
+```
+
+- **Obstacles** are the composables in the lambda. Place them with `Modifier.obstacle`: its `offset` moves them, its `margin` keeps the text away, and its `side` chooses on which sides of the obstacle the text can be.
+- **Shape**: the text follows the `shape` of an obstacle, a rectangle by default. Use `SilhouetteShape(imageBitmap)` to follow an image with a transparent background.
+- **Automatic size**: `autoSize` uses the largest font size with which the text fits.
+- **Space**: `TextFlow` takes all the available space. A text that does not fit is drawn below its bottom, which `onTextLayout` reports with `hasOverflow`.
+
 ## Images
 
 It is highly recommended to use `fr.sb.card_composer.composable.Image` rather than `androidx.compose.foundation.Image` for several reasons:
